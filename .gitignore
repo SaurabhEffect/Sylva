@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+# Runtime data and downloaded model weights
+data/
+models/
+*.db
+*.sqlite
+*.sqlite3
+*.wav
+*.flac
+
+# Python tooling
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# JavaScript tooling
+node_modules/
+npm-debug.log*
+
+# Rust/Tauri build output
+target/
+
+# Local editor and operating-system files
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+.DS_Store
+Thumbs.db
