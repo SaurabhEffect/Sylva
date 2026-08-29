@@ -36,4 +36,5 @@ src-tauri/gen/
 .DS_Store
 Thumbs.db
 
+# Local planning notes
 Sylva-planning.md
