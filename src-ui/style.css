@@ -22,6 +22,13 @@ select {
 button {
   cursor: pointer;
 }
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #e36f4f;
+  outline-offset: 3px;
+}
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -76,7 +83,10 @@ nav {
   text-decoration: none;
 }
 .nav-link span {
-  width: 16px;
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
   color: #83958a;
   text-align: center;
 }
@@ -155,8 +165,10 @@ h2 {
   animation: pulse 1.8s ease-in-out infinite;
 }
 .record-button {
+  display: grid;
   width: 108px;
   height: 108px;
+  place-items: center;
   border: 0;
   border-radius: 50%;
   background: #e36f4f;
@@ -211,7 +223,9 @@ h2 {
 }
 .text-button,
 .back-button,
-.filter-button {
+.filter-button,
+.upload-button {
+  min-height: 36px;
   border: 0;
   background: transparent;
   color: #e36f4f;
@@ -222,6 +236,24 @@ h2 {
 }
 .text-button span {
   margin-left: 8px;
+  font-size: 18px;
+}
+.icon {
+  display: inline-grid;
+  width: 1em;
+  height: 1em;
+  place-items: center;
+  line-height: 1;
+}
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e36f4f;
+  color: #b64f35;
+}
+.upload-button .icon {
   font-size: 18px;
 }
 .toolbar {
@@ -554,80 +586,5 @@ h2 {
   }
   .page-heading h1 {
     font-size: 49px;
-  }
-}
-:root {
-  font-family: Georgia, serif;
-  color: #17231f;
-  background: #dce8df;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  min-height: 100vh;
-  margin: 0;
-  background:
-    radial-gradient(circle at 80% 15%, #f6d6a8 0 12%, transparent 13%),
-    linear-gradient(135deg, #dce8df, #f6f1e7);
-}
-
-main {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 18vh 8vw;
-}
-
-h1 {
-  margin: 0 0 2rem;
-  font-size: clamp(4rem, 12vw, 8rem);
-  font-weight: 400;
-  line-height: 0.85;
-}
-
-.eyebrow {
-  font: 700 11px/1.2 sans-serif;
-  letter-spacing: 2px;
-}
-
-.status {
-  margin-bottom: 2.5rem;
-  font: 1.25rem/1.5 sans-serif;
-}
-
-button {
-  padding: 1rem 1.3rem;
-  border: 0;
-  border-radius: 4px;
-  background: #e36f4f;
-  color: #fff;
-  font: 700 1rem sans-serif;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.55;
-}
-
-section {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4rem;
-  padding-top: 1rem;
-  border-top: 1px solid #81958a;
-  color: #53665d;
-  font: 12px sans-serif;
-}
-
-@media (max-width: 520px) {
-  main {
-    padding-top: 14vh;
-  }
-
-  section {
-    gap: 1rem;
-    flex-wrap: wrap;
   }
 }

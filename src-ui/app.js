@@ -4,12 +4,16 @@ let recordings = [];
 let selectedRecording = null;
 let selectedTier = "clean";
 let recording = false;
+let captureBusy = false;
 let startedAt = 0;
 let timerInterval;
 
+const icon = (name, label) => `<span class="icon icon-${name}" aria-hidden="true">${label}</span>`;
+
 async function invoke(command, args = {}) {
-  if (!window.__TAURI__?.core?.invoke) return null;
-  return window.__TAURI__.core.invoke("engine_command", { command, args });
+  const invokeCommand = window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke;
+  if (!invokeCommand) return null;
+  return invokeCommand("engine_command", { command, args });
 }
 
 function formatDuration(seconds = 0) {
@@ -35,8 +39,8 @@ async function loadRecordings() {
 function renderRecording() {
   app.innerHTML = `<section class="page recording-page">
     <div class="page-heading"><div><p class="eyebrow">CAPTURE</p><h1>Make space for<br><em>your thoughts.</em></h1></div><span class="date-stamp">${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></div>
-    <div class="record-panel"><div class="pulse-ring ${recording ? "is-recording" : ""}"><button class="record-button" id="record-button" aria-label="${recording ? "Stop recording" : "Start recording"}">${recording ? "■" : "●"}</button></div><p class="record-status" id="record-status">${recording ? "Listening locally" : "Ready when you are"}</p><p class="timer" id="timer">00:00</p><div class="level-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <div class="capture-footer"><div><span class="label">INPUT</span><strong>Default microphone</strong></div><div><span class="label">PROCESSING</span><strong>CPU · int8</strong></div><button class="text-button" data-page-link="settings">Configure <span>→</span></button></div>
+    <div class="record-panel"><div class="pulse-ring ${recording ? "is-recording" : ""}"><button class="record-button" id="record-button" aria-label="${recording ? "Stop recording" : "Start recording"}" ${captureBusy ? "disabled" : ""}>${recording ? icon("stop", "■") : icon("record", "●")}</button></div><p class="record-status" id="record-status">${captureBusy ? "Connecting to local engine" : recording ? "Listening locally" : "Ready when you are"}</p><p class="timer" id="timer">00:00</p><div class="level-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="capture-footer"><div><span class="label">INPUT</span><strong>Default microphone</strong></div><div><span class="label">PROCESSING</span><strong>CPU · int8</strong></div><button class="text-button" data-page-link="settings">Configure ${icon("arrow", "→")}</button><button class="upload-button" id="upload-button">${icon("upload", "↑")} Upload audio</button><input id="audio-upload" type="file" accept="audio/wav,.wav" hidden></div>
   </section>`;
   document
     .querySelector("#record-button")
@@ -46,32 +50,88 @@ function renderRecording() {
     .addEventListener("click", () => {
       location.hash = "settings";
     });
+  document.querySelector("#upload-button").addEventListener("click", () => document.querySelector("#audio-upload").click());
+  document.querySelector("#audio-upload").addEventListener("change", importAudio);
 }
 
 async function toggleRecording() {
+  if (captureBusy) return;
   recording = !recording;
+  captureBusy = true;
   renderRecording();
   if (recording) {
-    const result = await invoke("start_recording");
-    if (result === null)
-      document.querySelector("#record-status").textContent =
-        "Preview mode · local capture";
-    startedAt = Date.now();
-    timerInterval = setInterval(() => {
-      document.querySelector("#timer").textContent = formatDuration(
-        (Date.now() - startedAt) / 1000,
-      );
-    }, 250);
+    try {
+      const result = await invoke("start_recording");
+      if (result === null) {
+        recording = false;
+        captureBusy = false;
+        renderRecording();
+        document.querySelector("#record-status").textContent = "Open Sylva with cargo run to record";
+        return;
+      }
+      captureBusy = false;
+      renderRecording();
+      startedAt = Date.now();
+      timerInterval = setInterval(() => {
+        document.querySelector("#timer").textContent = formatDuration(
+          (Date.now() - startedAt) / 1000,
+        );
+      }, 250);
+    } catch (error) {
+      recording = false;
+      captureBusy = false;
+      renderRecording();
+      document.querySelector("#record-status").textContent = error.message || "Microphone unavailable";
+    }
     return;
   }
   clearInterval(timerInterval);
-  const stopped = await invoke("stop_recording");
-  if (stopped?.id) {
-    document.querySelector("#record-status").textContent = "Processing offline";
-    await invoke("process", { recording_id: stopped.id });
+  let stopped;
+  try {
+    document.querySelector("#record-status").textContent = "Saving recording";
+    stopped = await invoke("stop_recording");
+    if (stopped?.id) {
+      await loadRecordings();
+      renderRecording();
+      document.querySelector("#record-status").textContent = "Processing offline";
+      try {
+        await invoke("process", { recording_id: stopped.id });
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  } catch (error) {
+    console.error(error);
+  } finally {
     await loadRecordings();
+    captureBusy = false;
   }
   renderRecording();
+  if (stopped === undefined) {
+    document.querySelector("#record-status").textContent = "Could not save recording";
+  }
+}
+
+async function importAudio(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const status = document.querySelector("#record-status");
+  status.textContent = `Importing ${file.name}`;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+    const result = await invoke("import_audio", { filename: file.name, data: btoa(binary) });
+    if (!result?.id) throw new Error("The audio could not be imported");
+    await loadRecordings();
+    await invoke("process", { recording_id: result.id });
+    await loadRecordings();
+    location.hash = `history/${result.id}`;
+  } catch (error) {
+    status.textContent = error.message || "Import failed";
+  } finally {
+    event.target.value = "";
+  }
 }
 
 function renderHistory() {
@@ -83,7 +143,7 @@ function renderHistory() {
         )
         .join("")
     : '<div class="empty-state"><span>◌</span><h2>No recordings yet</h2><p>Your local voice notes will appear here.</p></div>';
-  app.innerHTML = `<section class="page"><div class="page-heading"><div><p class="eyebrow">LIBRARY</p><h1>History</h1></div><span class="count">${recordings.length} recordings</span></div><div class="toolbar"><span class="label">ALL RECORDINGS</span><button class="filter-button">Newest first ▾</button></div><div class="recording-list">${rows}</div></section>`;
+  app.innerHTML = `<section class="page"><div class="page-heading"><div><p class="eyebrow">LIBRARY</p><h1>History</h1></div><span class="count">${recordings.length} recordings</span></div><div class="toolbar"><span class="label">ALL RECORDINGS</span><button class="filter-button">Newest first ${icon("chevron", "⌄")}</button></div><div class="recording-list">${rows}</div></section>`;
   document.querySelectorAll("[data-recording]").forEach((row) =>
     row.addEventListener("click", () => {
       selectedRecording = row.dataset.recording;

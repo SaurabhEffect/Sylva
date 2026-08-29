@@ -7,6 +7,29 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
 use tauri::Manager;
 
+fn resolve_python() -> Result<PathBuf, String> {
+    if let Ok(path) = std::env::var("SYLVA_PYTHON") {
+        let candidate = PathBuf::from(path);
+        if candidate.is_absolute() && candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let venv_python = root.join(".venv").join("bin").join("python");
+    if venv_python.exists() {
+        return Ok(venv_python);
+    }
+
+    for candidate in ["python3", "python"] {
+        if Command::new(candidate).arg("--version").output().is_ok() {
+            return Ok(PathBuf::from(candidate));
+        }
+    }
+
+    Err("Python interpreter not found. Install Python 3 or create the project virtual environment at .venv/bin/python".to_string())
+}
+
 struct Engine {
     child: Child,
     stdin: ChildStdin,
@@ -16,7 +39,8 @@ struct Engine {
 impl Engine {
     fn start() -> Result<Self, String> {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-        let mut command = Command::new("python");
+        let python = resolve_python()?;
+        let mut command = Command::new(python);
         command.args(["-m", "engine.ipc_server"])
             .current_dir(&root)
             .env("PYTHONPATH", root.join("engine"))

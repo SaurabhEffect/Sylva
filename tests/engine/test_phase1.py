@@ -8,6 +8,7 @@ from engine.storage.db import Database
 from engine.analysis.filler_detector import detect_fillers, remove_fillers
 from engine.analysis.stammer_detector import detect_stammers
 from engine.audio.vad import speech_segments
+from engine.audio.capture import AudioCapture
 
 
 class FakeASR:
@@ -29,6 +30,16 @@ def make_wav(path: Path, seconds: float = 1):
         audio.setsampwidth(2)
         audio.setframerate(16000)
         audio.writeframes(b"\0\0" * int(16000 * seconds))
+
+
+def test_import_wav_copies_audio_and_reads_duration(tmp_path):
+    source = tmp_path / "earlier.wav"
+    make_wav(source, 2)
+    destination = tmp_path / "raw"
+    result = AudioCapture(destination).import_wav(source)
+    assert result["duration_seconds"] == 2
+    assert Path(result["path"]).exists()
+    assert Path(result["path"]).read_bytes() == source.read_bytes()
 
 
 def test_phase1_pipeline_persists_processed_audio_and_transcript(tmp_path):

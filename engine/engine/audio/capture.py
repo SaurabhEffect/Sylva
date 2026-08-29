@@ -5,7 +5,6 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
-
 class AudioCapture:
     def __init__(self, output_dir: Path, sample_rate: int = 16000, channels: int = 1):
         self.output_dir = Path(output_dir)
@@ -95,4 +94,25 @@ class AudioCapture:
             "path": str(self.path),
             "duration_seconds": frames / self.sample_rate,
             "sample_rate": self.sample_rate,
+        }
+
+    def import_wav(self, source: Path) -> dict:
+        source = Path(source)
+        if source.suffix.lower() != ".wav":
+            raise ValueError("Sylva currently imports WAV audio files")
+        with wave.open(str(source), "rb") as audio:
+            frames = audio.getnframes()
+            rate = audio.getframerate()
+            if audio.getsampwidth() != 2:
+                raise ValueError("the WAV file must use 16-bit PCM audio")
+            duration = frames / rate if rate else 0
+        recording_id = str(uuid.uuid4())
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        destination = self.output_dir / f"{recording_id}.wav"
+        destination.write_bytes(source.read_bytes())
+        return {
+            "id": recording_id,
+            "path": str(destination),
+            "duration_seconds": duration,
+            "sample_rate": rate,
         }
