@@ -24,6 +24,13 @@ def serve() -> None:
             command = request.get("command")
             if command == "ping":
                 response = {"ok": True, "result": "pong"}
+            elif command == "list_recordings":
+                response = {"ok": True, "result": database.list_recordings()}
+            elif command == "get_transcripts":
+                response = {
+                    "ok": True,
+                    "result": database.get_transcripts(request["recording_id"]),
+                }
             elif command == "list_input_devices":
                 response = {"ok": True, "result": AudioCapture.list_input_devices()}
             elif command == "start_recording":

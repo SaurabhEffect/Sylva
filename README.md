@@ -18,6 +18,8 @@ The Python engine currently supports:
 - Non-destructive raw, clean, and rephrased transcript tiers
 - Optional local `llama-cpp-python` rephrasing with deterministic offline fallback
 - Startup recovery that marks interrupted processing jobs failed and retryable
+- Phase 3 responsive SPA with recording, history, search, statistics, settings, and transcript viewer pages
+- Raw/clean/rephrased transcript tabs with timestamp-aware highlighting and Tauri audio playback wiring
 
 ## Run engine tests
 
@@ -45,7 +47,14 @@ python -m pip install -e "engine[audio,asr]"
 For Phase 2 VAD and LLM support:
 
 ```powershell
-python -m pip install silero-vad llama-cpp-python
+python -m pip install "torchaudio<2.9" silero-vad llama-cpp-python
 ```
 
-Rust/Tauri compilation requires the Rust toolchain and Tauri system prerequisites, which are not installed in the current environment.
+If you prefer the modern torchaudio path, install `torchcodec` as well instead of pinning.
+
+Build the desktop shell with the installed Rust toolchain:
+
+```powershell
+$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+cargo check --manifest-path src-tauri/Cargo.toml
+```

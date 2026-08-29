@@ -20,7 +20,7 @@ def speech_segments(
         intervals = [
             (item["start"] / 16000, item["end"] / 16000) for item in timestamps
         ]
-    except ImportError:
+    except (ImportError, ModuleNotFoundError, RuntimeError, OSError, ValueError):
         intervals = _energy_segments(path, frame_ms, silence_threshold, min_speech_ms)
     chunks = []
     for start, end in intervals:

@@ -128,3 +128,29 @@ class Database:
         return self.connection.execute(
             "SELECT * FROM recordings WHERE id = ?", (recording_id,)
         ).fetchone()
+
+    def list_recordings(self) -> list[dict]:
+        self.connection.row_factory = sqlite3.Row
+        rows = self.connection.execute(
+            "SELECT r.*, (SELECT text FROM transcripts WHERE recording_id = r.id AND tier = 'clean' ORDER BY id DESC LIMIT 1) AS preview "
+            "FROM recordings r ORDER BY r.created_at DESC"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_transcripts(self, recording_id: str) -> dict:
+        self.connection.row_factory = sqlite3.Row
+        transcripts = self.connection.execute(
+            "SELECT * FROM transcripts WHERE recording_id = ? ORDER BY id", (recording_id,)
+        ).fetchall()
+        result = {}
+        for transcript in transcripts:
+            row = dict(transcript)
+            row["segments"] = [
+                dict(segment)
+                for segment in self.connection.execute(
+                    "SELECT start_ms,end_ms,text,confidence FROM transcript_segments WHERE transcript_id = ? ORDER BY start_ms",
+                    (transcript["id"],),
+                ).fetchall()
+            ]
+            result[transcript["tier"]] = row
+        return result

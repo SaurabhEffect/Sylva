@@ -1,14 +1,31 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sylva</title><link rel="stylesheet" href="style.css"></head>
-<body>
-<main>
-  <p class="eyebrow">OFFLINE SPEECH WORKSPACE</p>
-  <h1>Sylva</h1>
-  <p class="status" id="status">Ready to record</p>
-  <button id="record" type="button">Start recording</button>
-  <section><span id="timer">00:00</span><span id="device">Microphone not connected</span></section>
-</main>
-<script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2eee6" />
+    <title>Sylva | Offline Speech Workspace</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#recording">
+          <span class="brand-mark">S</span>
+          <span>Sylva</span>
+        </a>
+        <p class="eyebrow">OFFLINE SPEECH WORKSPACE</p>
+        <nav aria-label="Primary navigation">
+          <a class="nav-link active" data-page="recording" href="#recording"><span>◉</span>Record</a>
+          <a class="nav-link" data-page="history" href="#history"><span>▤</span>History</a>
+          <a class="nav-link" data-page="search" href="#search"><span>⌕</span>Search</a>
+          <a class="nav-link" data-page="statistics" href="#statistics"><span>◒</span>Statistics</a>
+          <a class="nav-link" data-page="settings" href="#settings"><span>⚙</span>Settings</a>
+        </nav>
+        <div class="offline-badge"><span></span>Local only</div>
+      </aside>
+      <main id="app" class="content" aria-live="polite"></main>
+    </div>
+    <script src="app.js"></script>
+  </body>
 </html>
