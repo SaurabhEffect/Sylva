@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f2eee6" />
     <title>Sylva | Offline Speech Workspace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -12,20 +15,20 @@
       <aside class="sidebar">
         <a class="brand" href="#recording">
           <span class="brand-mark">S</span>
-          <span>Sylva</span>
+          <span class="brand-name">Sylva</span>
         </a>
         <p class="eyebrow">OFFLINE SPEECH WORKSPACE</p>
         <nav aria-label="Primary navigation">
-          <a class="nav-link active" data-page="recording" href="#recording"><span class="nav-icon">●</span>Record</a>
-          <a class="nav-link" data-page="history" href="#history"><span class="nav-icon">▤</span>History</a>
-          <a class="nav-link" data-page="search" href="#search"><span class="nav-icon">⌕</span>Search</a>
-          <a class="nav-link" data-page="statistics" href="#statistics"><span class="nav-icon">◒</span>Statistics</a>
-          <a class="nav-link" data-page="settings" href="#settings"><span class="nav-icon">⚙</span>Settings</a>
+          <a class="nav-link active" data-page="recording" href="#recording"><span class="nav-index">01</span><span class="nav-label">Record</span></a>
+          <a class="nav-link" data-page="history" href="#history"><span class="nav-index">02</span><span class="nav-label">History</span></a>
+          <a class="nav-link" data-page="search" href="#search"><span class="nav-index">03</span><span class="nav-label">Search</span></a>
+          <a class="nav-link" data-page="statistics" href="#statistics"><span class="nav-index">04</span><span class="nav-label">Statistics</span></a>
+          <a class="nav-link" data-page="settings" href="#settings"><span class="nav-index">05</span><span class="nav-label">Settings</span></a>
         </nav>
         <div class="offline-badge"><span></span>Local only</div>
       </aside>
       <main id="app" class="content" aria-live="polite"></main>
     </div>
-    <script src="app.js"></script>
+    <script type = "module" src="app.js"></script>
   </body>
 </html>
