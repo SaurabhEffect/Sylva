@@ -238,6 +238,10 @@ async function renderViewer(id) {
       })}</h1></div>
       <span class="status-chip">${current?.status || "done"}</span>
     </div>
+    <div class="tags-panel pane-static" style="padding:12px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+       ${current?.tags?.map(t => `<span class="tag-chip" style="background:hsl(var(--muted));padding:4px 10px;font-size:11px;border-radius:4px">${t} <button class="untag-btn" data-tag="${t}" style="border:none;background:transparent;cursor:pointer;margin-left:4px">×</button></span>`).join('') || ''}
+       <button class="add-tag-btn text-button" style="margin-left:0">+ Add Tag</button>
+    </div>
     <div class="player pane-static">
       <button id="play" class="play-button" aria-label="Play recording">▶</button>
       <div class="player-track">
@@ -326,15 +330,43 @@ async function renderViewer(id) {
     }
   });
 
-  document.querySelectorAll(".transcript-segment").forEach((segment) =>
+    document.querySelectorAll(".transcript-segment").forEach((segment) =>
     segment.addEventListener("click", () => {
       audio.currentTime = Number(segment.dataset.start) || 0;
       if (audio.paused) audio.play().catch(() => {});
     }),
   );
+
+  document.querySelector(".add-tag-btn").addEventListener("click", async () => {
+     const tag = prompt("Enter tag name:");
+     if (tag && tag.trim()) {
+         await invoke("tag_recording", { recording_id: id, tag: tag.trim() });
+         await loadRecordings();
+         renderViewer(id);
+     }
+  });
+
+  document.querySelectorAll(".untag-btn").forEach(btn => {
+     btn.addEventListener("click", async (e) => {
+         const tag = e.target.dataset.tag;
+         if (confirm(`Remove tag '${tag}'?`)) {
+             await invoke("untag_recording", { recording_id: id, tag });
+             await loadRecordings();
+             renderViewer(id);
+         }
+     });
+  });
 }
 
-function renderSearch() {
+function formatBytes(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+async function renderSearch() {
   app.innerHTML = `<section class="page">
     <div class="page-heading pane-static"><div><p class="eyebrow">Find a moment</p><h1>Search</h1></div></div>
     <label class="search-box pane-static"><span>⌕</span><input id="search-input" type="search" placeholder="Search your transcripts" autofocus></label>
@@ -343,73 +375,133 @@ function renderSearch() {
     </div>
   </section>`;
 
+  let debounceTimer;
   document.querySelector("#search-input").addEventListener("input", (event) => {
-    const term = event.target.value.toLowerCase();
-    const results = recordings.filter((item) =>
-      item.preview?.toLowerCase().includes(term),
-    );
-    document.querySelector("#search-results").innerHTML =
-      results
-        .map(
-          (item) =>
-            `<button class="search-result" data-recording="${item.id}"><strong>${item.preview}</strong><small>${new Date(
-              item.created_at,
-            )
-              .toLocaleDateString()
-              .toUpperCase()}</small></button>`,
-        )
-        .join("") ||
-      '<div class="empty-state compact"><p>No matching transcripts.</p></div>';
+    clearTimeout(debounceTimer);
+    const term = event.target.value.trim();
+    if (!term) {
+        document.querySelector("#search-results").innerHTML = '<div class="empty-state compact"><span>⌕</span><p>Search across your local transcripts.</p></div>';
+        return;
+    }
+    debounceTimer = setTimeout(async () => {
+      const results = await invoke("search", { query: term });
+      if (!results || results.length === 0) {
+        document.querySelector("#search-results").innerHTML = '<div class="empty-state compact"><p>No matching transcripts.</p></div>';
+        return;
+      }
+      document.querySelector("#search-results").innerHTML =
+        results
+          .map(
+            (item) =>
+              `<button class="search-result" data-recording="${item.recording_id}"><strong>${item.snippet}</strong><small>${new Date(
+                item.created_at,
+              )
+                .toLocaleDateString()
+                .toUpperCase()}</small></button>`,
+          )
+          .join("");
 
-    const scroller = document.querySelector(".scroll-area");
-    if (scroller) scroller.scrollTop = 0;
+      const scroller = document.querySelector(".scroll-area");
+      if (scroller) scroller.scrollTop = 0;
 
-    document.querySelectorAll(".search-result").forEach((row) =>
-      row.addEventListener("click", () => {
-        selectedRecording = row.dataset.recording;
-        location.hash = `history/${selectedRecording}`;
-      }),
-    );
+      document.querySelectorAll(".search-result").forEach((row) =>
+        row.addEventListener("click", () => {
+          selectedRecording = row.dataset.recording;
+          location.hash = `history/${selectedRecording}`;
+        }),
+      );
+    }, 250);
   });
 }
 
-function renderStatistics() {
-  const total = recordings.reduce(
-    (sum, item) => sum + (item.duration_seconds || 0),
-    0,
-  );
+async function renderStatistics() {
+  const stats = await invoke("statistics");
+  if (!stats) return;
+  const total = stats.total_duration_seconds;
+  
   app.innerHTML = `<section class="page">
     <div class="page-heading pane-static"><div><p class="eyebrow">Your rhythm</p><h1>Statistics</h1></div></div>
     <div class="scroll-area">
       <div class="stat-grid">
         <div class="stat-card accent"><span>Total recording time</span><strong>${formatDuration(total)}</strong><small>Across your local archive</small></div>
-        <div class="stat-card"><span>Recordings</span><strong>${recordings.length}</strong><small>Voice notes captured</small></div>
-        <div class="stat-card"><span>Processing</span><strong>CPU</strong><small>Private by default</small></div>
+        <div class="stat-card"><span>Recordings</span><strong>${stats.total_recordings}</strong><small>${stats.completed} processed, ${stats.failed} failed</small></div>
+        <div class="stat-card"><span>Storage Usage</span><strong>${formatBytes(stats.storage.total_bytes)}</strong><small>${formatBytes(stats.storage.raw_audio_bytes)} raw audio, ${formatBytes(stats.storage.database_bytes)} DB</small></div>
       </div>
       <div class="chart-panel">
-        <div class="panel-heading"><h2>Activity</h2><span>Last 7 days</span></div>
-        <div class="bars">${[28, 46, 35, 62, 42, 76, recordings.length ? 88 : 20]
-          .map(
-            (height, index) =>
-              `<div><i style="height:${height}%"></i><small>${["M", "T", "W", "T", "F", "S", "S"][index]}</small></div>`,
-          )
-          .join("")}</div>
+        <div class="panel-heading"><h2>Activity</h2><span>Last 30 days</span></div>
+        <div class="bars" style="display:flex;align-items:flex-end;gap:4px;height:120px;padding:20px 0;">${
+          stats.daily_activity.length ? stats.daily_activity
+            .map(
+              (day) => {
+                 const maxCount = Math.max(...stats.daily_activity.map(d => d.count));
+                 const height = (day.count / maxCount) * 100;
+                 return `<div style="flex:1;background:var(--primary);height:${height}%" title="${day.date}: ${day.count} recordings"></div>`
+              }
+            )
+            .join("") : '<p class="label">No activity in the last 30 days</p>'
+        }</div>
+      </div>
+      <div class="stat-grid">
+         <div class="stat-card"><span>Filler Words</span><strong>${stats.total_fillers}</strong><small>Total detected</small></div>
+         <div class="stat-card"><span>Top Filler</span><strong>${stats.filler_frequency?.[0]?.text || 'N/A'}</strong><small>Most frequent</small></div>
+         <div class="stat-card"><span>Stammers</span><strong>${stats.total_stammers}</strong><small>Repetitions detected</small></div>
       </div>
     </div>
   </section>`;
 }
 
-function renderSettings() {
+async function renderSettings() {
+  const settings = await invoke("get_settings") || {};
   app.innerHTML = `<section class="page settings-page">
     <div class="page-heading pane-static"><div><p class="eyebrow">Workspace</p><h1>Settings</h1></div></div>
-    <div class="settings-list">
-      <label class="setting-row"><span><strong>ASR model</strong><small>CPU-first transcription model</small></span><select><option>Small · int8</option><option>Medium · int8</option><option>Large · int8</option></select></label>
-      <label class="setting-row"><span><strong>Language detection</strong><small>Allow Hindi, English, and Hinglish switching</small></span><input type="checkbox" checked></label>
-      <label class="setting-row"><span><strong>Filler detection</strong><small>Annotate common speech fillers</small></span><input type="checkbox" checked></label>
-      <label class="setting-row"><span><strong>Keep raw audio</strong><small>Preserve original recordings for reprocessing</small></span><input type="checkbox" checked></label>
+    <div class="scroll-area">
+        <div class="settings-list">
+          <label class="setting-row"><span><strong>ASR model size</strong><small>CPU-first transcription model</small></span>
+            <select id="setting-model-size" data-key="model_size">
+                <option value="tiny" ${settings.model_size === 'tiny' ? 'selected' : ''}>Tiny</option>
+                <option value="small" ${settings.model_size === 'small' ? 'selected' : ''}>Small</option>
+                <option value="base" ${settings.model_size === 'base' ? 'selected' : ''}>Base</option>
+                <option value="medium" ${settings.model_size === 'medium' ? 'selected' : ''}>Medium</option>
+                <option value="large" ${settings.model_size === 'large' ? 'selected' : ''}>Large</option>
+            </select>
+          </label>
+          <label class="setting-row"><span><strong>Language detection</strong><small>Allow Hindi, English, and Hinglish switching</small></span><input type="checkbox" id="setting-auto-lang" data-key="auto_detect_language" ${settings.auto_detect_language === 'true' ? 'checked' : ''}></label>
+          <label class="setting-row"><span><strong>Filler detection</strong><small>Annotate common speech fillers</small></span><input type="checkbox" id="setting-fillers" data-key="filler_detection" ${settings.filler_detection === 'true' ? 'checked' : ''}></label>
+          <label class="setting-row"><span><strong>Keep raw audio</strong><small>Preserve original recordings for reprocessing</small></span><input type="checkbox" id="setting-raw" data-key="keep_raw_audio" ${settings.keep_raw_audio === 'true' ? 'checked' : ''}></label>
+          <div class="setting-row" style="margin-top:24px;border-top:1px solid hsl(var(--border)/0.25);padding-top:24px">
+            <span><strong>Backup</strong><small>Create an offline snapshot of your workspace</small></span>
+            <button class="upload-button" id="backup-btn" style="margin-left:auto">${icon("upload", "↓")} Backup DB</button>
+            <button class="upload-button" id="backup-full-btn" style="margin-left:12px">${icon("upload", "↓")} Full Backup</button>
+          </div>
+          <p id="backup-status" class="label" style="text-align:right;min-height:20px;"></p>
+        </div>
+        <div class="settings-note pane-static"><span>◌</span><p>Your recordings and transcripts stay on this device. No account or network connection is required.</p></div>
     </div>
-    <div class="settings-note pane-static"><span>◌</span><p>Your recordings and transcripts stay on this device. No account or network connection is required.</p></div>
   </section>`;
+
+  document.querySelectorAll(".setting-row input, .setting-row select").forEach(el => {
+     el.addEventListener("change", async (e) => {
+         const key = e.target.dataset.key;
+         const value = e.target.type === 'checkbox' ? (e.target.checked ? 'true' : 'false') : e.target.value;
+         await invoke("update_settings", { settings: { [key]: value } });
+     });
+  });
+
+  const bStatus = document.querySelector("#backup-status");
+  document.querySelector("#backup-btn").addEventListener("click", async () => {
+      bStatus.textContent = "Creating database backup...";
+      try {
+        const res = await invoke("backup", { mode: "db" });
+        bStatus.textContent = res.db_path ? "Database backup created successfully." : "Backup failed.";
+      } catch (e) { bStatus.textContent = e.message; }
+  });
+  document.querySelector("#backup-full-btn").addEventListener("click", async () => {
+      bStatus.textContent = "Creating full backup (audio + db)...";
+      try {
+        const res = await invoke("backup", { mode: "full" });
+        bStatus.textContent = res.manifest_path ? "Full backup bundle created successfully." : "Full backup failed.";
+      } catch (e) { bStatus.textContent = e.message; }
+  });
 }
 
 async function render() {
