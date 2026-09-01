@@ -16,8 +16,28 @@ audio = [
     "torchaudio<2.9",
 ]
 asr = ["faster-whisper>=1.0"]
-test = ["pytest>=8.0"]
+models = [
+    "silero-vad>=5.0",
+    "onnxruntime>=1.14",
+    "llama-cpp-python>=0.2",
+]
+rephrase = ["huggingface-hub>=0.17"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=4.1",
+    "pytest-timeout>=2.1",
+    "pytest-mock>=3.11",
+    "black>=23.0",
+    "ruff>=0.1",
+    "mypy>=1.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["../tests"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+    "performance: marks tests as performance benchmarks",
+]
+timeout = 300  # Global timeout in seconds

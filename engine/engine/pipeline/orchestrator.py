@@ -1,5 +1,6 @@
 from pathlib import Path
 import wave
+import gc
 
 from engine.analysis.filler_detector import detect_fillers, remove_fillers
 from engine.analysis.stammer_detector import detect_stammers
@@ -30,6 +31,15 @@ class Orchestrator:
                 processed_audio_path=str(processed_path),
                 duration_seconds=metadata["duration_seconds"],
             )
+            
+            # Memory-saver: Delete raw audio after preprocessing if configured
+            if self.config.memory_saver_mode and self.config.keep_raw_audio is False:
+                try:
+                    raw_path.unlink()
+                except Exception as e:
+                    import logging
+                    logging.warning(f"Failed to delete raw audio: {e}")
+            
             chunks = speech_segments(processed_path)
             result = self._transcribe(processed_path, chunks)
             raw_id = self.database.add_transcript(
@@ -52,15 +62,29 @@ class Orchestrator:
                 result.get("language"),
                 "clean",
             )
-            rephrased = self.rephraser.rephrase(clean_text)
-            self.database.add_transcript(
-                recording_id,
-                rephrased,
-                result["segments"],
-                getattr(self.rephraser, "model_path", None) or "deterministic",
-                result.get("language"),
-                "rephrased",
-            )
+            
+            # Memory-saver: Conditionally rephrase based on available memory
+            if self.config.rephrase_enabled:
+                rephrased = self.rephraser.rephrase(clean_text)
+                self.database.add_transcript(
+                    recording_id,
+                    rephrased,
+                    result["segments"],
+                    getattr(self.rephraser, "model_path", None) or "deterministic",
+                    result.get("language"),
+                    "rephrased",
+                )
+                
+                # Memory-saver: Unload LLM model after rephrase to free 800MB
+                if self.config.memory_saver_mode:
+                    try:
+                        if hasattr(self.rephraser, 'model'):
+                            self.rephraser.model = None
+                        gc.collect()
+                    except Exception as e:
+                        import logging
+                        logging.warning(f"Failed to unload rephraser model: {e}")
+            
             self.database.update_recording(recording_id, status="done")
             return result
         except Exception as error:

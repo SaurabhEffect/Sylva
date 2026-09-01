@@ -20,6 +20,7 @@ DEFAULTS: dict[str, str] = {
     "keep_processed_audio": "true",
     "auto_detect_language": "true",
     "backup_dir": "",
+    "memory_saver_mode": "false",  # Enable for 4GB RAM systems
 }
 
 
@@ -39,6 +40,7 @@ class Config:
     keep_processed_audio: bool = True
     auto_detect_language: bool = True
     backup_dir: str = ""
+    memory_saver_mode: bool = False  # For 4GB RAM systems
 
     @property
     def raw_audio_dir(self) -> Path:
@@ -79,6 +81,7 @@ class Config:
             "keep_processed_audio": str(self.keep_processed_audio).lower(),
             "auto_detect_language": str(self.auto_detect_language).lower(),
             "backup_dir": self.backup_dir,
+            "memory_saver_mode": str(self.memory_saver_mode).lower(),
         }
 
     def apply(self, settings: dict[str, str]) -> None:
@@ -100,6 +103,7 @@ class Config:
             "keep_raw_audio",
             "keep_processed_audio",
             "auto_detect_language",
+            "memory_saver_mode",
         ):
             if flag in settings:
                 setattr(self, flag, settings[flag].lower() == "true")
