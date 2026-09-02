@@ -30,30 +30,31 @@ def search_transcripts(
 
     sql = (
         "SELECT "
-        "  ts.recording_id, "
-        "  ts.transcript_id, "
-        "  ts.tier, "
-        "  snippet(transcript_search, 3, '<mark>', '</mark>', '…', 48) AS snippet, "
-        "  rank, "
+        "  r.id AS recording_id, "
+        "  t.id AS transcript_id, "
+        "  t.tier, "
+        "  t.text, "
+        "  snippet(transcript_search, 0, '<mark>', '</mark>', '...', 48) AS snippet, "
         "  r.created_at, "
         "  r.duration_seconds "
-        "FROM transcript_search ts "
-        "JOIN recordings r ON r.id = ts.recording_id "
+        "FROM transcripts t "
+        "JOIN recordings r ON r.id = t.recording_id "
+        "JOIN transcript_search ON transcript_search.rowid = t.id "
     )
 
     if tag:
         sql += (
-            "JOIN recording_tags rt ON rt.recording_id = ts.recording_id "
-            "JOIN tags t ON t.id = rt.tag_id "
+            " JOIN recording_tags rt ON rt.recording_id = t.recording_id "
+            " JOIN tags tag_table ON tag_table.id = rt.tag_id "
         )
-        where_clauses.append("t.name = ?")
+        where_clauses.append("tag_table.name = ?")
         params.append(tag)
 
     where_clauses.append("transcript_search MATCH ?")
     params.append(fts_query)
 
     if tier:
-        where_clauses.append("ts.tier = ?")
+        where_clauses.append("t.tier = ?")
         params.append(tier)
     if date_from:
         where_clauses.append("r.created_at >= ?")
@@ -63,7 +64,7 @@ def search_transcripts(
         params.append(date_to)
 
     sql += " WHERE " + " AND ".join(where_clauses)
-    sql += " ORDER BY rank LIMIT ? OFFSET ?"
+    sql += " ORDER BY t.id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
 
     connection.row_factory = sqlite3.Row
@@ -75,8 +76,8 @@ def rebuild_fts_index(connection: sqlite3.Connection) -> int:
     with connection:
         connection.execute("INSERT INTO transcript_search(transcript_search) VALUES('delete-all')")
         cursor = connection.execute(
-            "INSERT INTO transcript_search(rowid, recording_id, transcript_id, tier, text) "
-            "SELECT id, recording_id, id, tier, text FROM transcripts"
+            "INSERT INTO transcript_search(rowid, text) "
+            "SELECT id, text FROM transcripts"
         )
     return cursor.rowcount
 

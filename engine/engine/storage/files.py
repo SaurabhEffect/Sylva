@@ -17,11 +17,14 @@ def backup_database(
     label: Optional[str] = None,
 ) -> Path:
     backup_dir = Path(backup_dir)
-    backup_dir.mkdir(parents=True, exist_ok=True)
-
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    suffix = f"_{label}" if label else ""
-    backup_path = backup_dir / f"sylva_backup_{timestamp}{suffix}.db"
+    if backup_dir.suffix == ".db":
+        backup_dir.parent.mkdir(parents=True, exist_ok=True)
+        backup_path = backup_dir
+    else:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        suffix = f"_{label}" if label else ""
+        backup_path = backup_dir / f"sylva_backup_{timestamp}{suffix}.db"
 
     target = sqlite3.connect(str(backup_path))
     try:

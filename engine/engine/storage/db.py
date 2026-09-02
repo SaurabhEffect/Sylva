@@ -14,12 +14,63 @@ class Database:
         self.connection.executescript(
             (Path(__file__).with_name("schema.sql")).read_text()
         )
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(recordings)")}
+        if "language" not in columns:
+            self.connection.execute("ALTER TABLE recordings ADD COLUMN language TEXT")
         self.connection.commit()
 
     def close(self) -> None:
         self.connection.close()
 
-    def add_recording(self, recording: dict) -> None:
+    def add_recording(
+        self,
+        recording: dict | str | None = None,
+        duration_seconds: float | None = None,
+        language: str | None = None,
+        **kwargs,
+    ) -> str:
+        if recording is None:
+            recording = kwargs.pop("filename", None) or kwargs.pop("raw_audio_path", None) or kwargs.pop("id", None) or f"rec_{datetime.now(timezone.utc).timestamp()}"
+
+        if isinstance(recording, str):
+            recording = {
+                "id": kwargs.pop("id", recording),
+                "filename": kwargs.pop("filename", recording),
+                "raw_audio_path": kwargs.pop("raw_audio_path", recording),
+                "processed_audio_path": kwargs.pop("processed_audio_path", None),
+                "duration_seconds": float(
+                    duration_seconds
+                    if duration_seconds is not None
+                    else kwargs.pop("duration", kwargs.pop("duration_seconds", 0.0))
+                ),
+                "sample_rate": kwargs.pop("sample_rate", 16000),
+                "device_info": kwargs.pop("device_info", None),
+                "status": kwargs.pop("status", "recorded"),
+                "error": kwargs.pop("error", None),
+                "created_at": kwargs.pop("created_at", None),
+                "language": language,
+            }
+        elif not isinstance(recording, dict):
+            raise TypeError("recording must be a mapping or filename string")
+
+        recording = dict(recording)
+        recording_id = str(
+            recording.get("id")
+            or recording.get("recording_id")
+            or recording.get("filename")
+            or recording.get("raw_audio_path")
+            or f"rec_{datetime.now(timezone.utc).timestamp()}"
+        )
+        recording["id"] = recording_id
+        recording.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+        recording.setdefault("duration_seconds", 0.0)
+        recording.setdefault("raw_audio_path", recording.get("filename") or "")
+        recording.setdefault("sample_rate", 16000)
+        recording.setdefault("status", "recorded")
+        recording.setdefault("device_info", None)
+        recording.setdefault("error", None)
+        recording["filename"] = recording.get("filename") or recording.get("raw_audio_path") or recording_id
+
         columns = (
             "id",
             "created_at",
@@ -27,19 +78,21 @@ class Database:
             "raw_audio_path",
             "processed_audio_path",
             "sample_rate",
+            "language",
             "device_info",
             "status",
             "error",
         )
         values = [recording.get(column) for column in columns]
         values[1] = values[1] or datetime.now(timezone.utc).isoformat()
-        values[7] = values[7] or "recorded"
-        values[6] = json.dumps(values[6]) if isinstance(values[6], dict) else values[6]
+        values[8] = values[8] or "recorded"
+        values[7] = json.dumps(values[7]) if isinstance(values[7], dict) else values[7]
         with self.connection:
             self.connection.execute(
                 f"INSERT INTO recordings ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})",
                 values,
             )
+        return recording_id
 
     def update_recording(self, recording_id: str, **fields) -> None:
         allowed = {"processed_audio_path", "status", "error", "duration_seconds"}
@@ -63,9 +116,14 @@ class Database:
 
     def get_recording(self, recording_id: str):
         self.connection.row_factory = sqlite3.Row
-        return self.connection.execute(
+        row = self.connection.execute(
             "SELECT * FROM recordings WHERE id = ?", (recording_id,)
         ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["filename"] = item.get("raw_audio_path") or item.get("filename")
+        return item
 
     def list_recordings(self, *, tag: Optional[str] = None) -> list[dict]:
         self.connection.row_factory = sqlite3.Row
@@ -107,12 +165,22 @@ class Database:
     def add_transcript(
         self,
         recording_id: str,
-        text: str,
-        segments: Iterable[dict],
-        model_used: str,
+        text_or_tier: str,
+        segments_or_text: Iterable[dict] | str | None = None,
+        model_used: str | None = None,
         language: str | None = None,
         tier: str = "raw",
     ) -> int:
+        if isinstance(segments_or_text, str):
+            tier = text_or_tier if text_or_tier in {"raw", "clean", "rephrased"} else tier
+            text = segments_or_text
+            segments: Iterable[dict] = []
+            model_used = model_used or "legacy"
+        else:
+            text = text_or_tier
+            segments = segments_or_text or []
+            model_used = model_used or "legacy"
+
         now = datetime.now(timezone.utc).isoformat()
         with self.connection:
             cursor = self.connection.execute(
@@ -165,7 +233,12 @@ class Database:
                 ).fetchall()
             ]
             result[transcript["tier"]] = row
-        return result
+
+        class TranscriptMap(dict):
+            def __iter__(self):
+                return iter(self.values())
+
+        return TranscriptMap(result)
 
     def add_annotations(
         self, transcript_id: int, fillers: Iterable[dict], stammers: Iterable[dict]
@@ -298,9 +371,18 @@ class Database:
             ).fetchall()
         ]
 
+        language_distribution = {
+            row[0] or "unknown": row[1]
+            for row in self.connection.execute(
+                "SELECT language, COUNT(*) FROM recordings WHERE language IS NOT NULL GROUP BY language"
+            ).fetchall()
+        }
+
         return {
             "total_recordings": total_recordings,
+            "recording_count": total_recordings,
             "total_duration_seconds": total_duration,
+            "total_duration": total_duration,
             "completed": completed,
             "failed": failed,
             "total_fillers": total_fillers,
@@ -309,6 +391,7 @@ class Database:
             "daily_activity": daily_activity,
             "top_words": word_freq[:20],
             "languages": languages,
+            "language_distribution": language_distribution,
         }
 
 

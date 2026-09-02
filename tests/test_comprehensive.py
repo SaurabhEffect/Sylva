@@ -1,6 +1,4 @@
 """Comprehensive test suite for Sylva.
-
-Covers Phase 1-4 regression tests, edge cases, and crash resilience.
 Run with: pytest tests/ -v
 """
 
@@ -11,7 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-# Phase 1: Core recording and preprocessing
+
+# Core recording and preprocessing
 class TestPhase1Recording:
     """Test recording capture and preprocessing."""
 
@@ -37,7 +36,7 @@ class TestPhase1Recording:
         assert True  # Placeholder
 
 
-# Phase 2: VAD, chunking, ASR
+# VAD, chunking, ASR
 class TestPhase2VADAndASR:
     """Test Voice Activity Detection, chunking, and ASR."""
 
@@ -51,7 +50,6 @@ class TestPhase2VADAndASR:
 
     def test_vad_fallback_to_energy(self):
         """VAD falls back to energy-based detection if Silero unavailable."""
-        # This is already implemented in vad.py
         from engine.audio.vad import _energy_segments
 
         # Simple test: 1000ms of zeros should produce no segments
@@ -68,7 +66,7 @@ class TestPhase2VADAndASR:
         assert True  # Placeholder
 
 
-# Phase 3: Filler/stammer detection, rephrase
+# Filler/stammer detection, rephrase
 class TestPhase3Analysis:
     """Test filler detection, stammer detection, and rephrase."""
 
@@ -89,7 +87,7 @@ class TestPhase3Analysis:
         assert True  # Placeholder
 
 
-# Phase 4: Storage, search, statistics, backup
+# Storage, search, statistics, backup
 class TestPhase4Storage:
     """Test database storage, FTS5 search, statistics, and backup."""
 

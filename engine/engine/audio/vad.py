@@ -31,9 +31,40 @@ def speech_segments(
     return chunks
 
 
+def detect_voice_activity_segments(path: Path, **kwargs) -> list[dict]:
+    return speech_segments(path, **kwargs)
+
+
 def _energy_segments(
-    path: Path, frame_ms: int, threshold: int, minimum_ms: int
+    samples_or_path,
+    frame_ms: int = 30,
+    threshold: int = 400,
+    minimum_ms: int = 120,
+    sample_rate: int = 16000,
 ) -> list[tuple[float, float]]:
+    if isinstance(samples_or_path, (list, tuple)):
+        samples = list(samples_or_path)
+        if not samples:
+            return []
+        sample_rate = sample_rate or 16000
+        frame_size = max(1, sample_rate * frame_ms // 1000)
+        intervals: list[tuple[float, float]] = []
+        start = None
+        for idx, sample in enumerate(samples):
+            position = idx / sample_rate
+            active = abs(sample) >= threshold
+            if active and start is None:
+                start = position
+            if not active and start is not None:
+                end = position
+                if (end - start) * 1000 >= minimum_ms:
+                    intervals.append((start, end))
+                start = None
+        if start is not None and (len(samples) / sample_rate - start) * 1000 >= minimum_ms:
+            intervals.append((start, len(samples) / sample_rate))
+        return intervals
+
+    path = Path(samples_or_path)
     with wave.open(str(path), "rb") as audio:
         rate = audio.getframerate()
         frame_size = max(1, rate * frame_ms // 1000)

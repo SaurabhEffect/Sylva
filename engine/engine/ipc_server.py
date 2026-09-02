@@ -9,6 +9,11 @@ from engine.pipeline.orchestrator import Orchestrator
 from engine.storage.db import Database
 from engine.storage.files import backup_database, backup_full, list_backups, storage_stats
 from engine.storage.search import rebuild_fts_index, search_transcripts
+from engine.ipc_server_hardened import IPCServer
+
+
+def start_server() -> None:
+    serve()
 
 
 def serve() -> None:
@@ -39,6 +44,10 @@ def serve() -> None:
             print(json.dumps(response), flush=True)
     finally:
         database.close()
+
+
+def start_server() -> None:
+    serve()
 
 
 def _handle(command, request, config, database, capture):

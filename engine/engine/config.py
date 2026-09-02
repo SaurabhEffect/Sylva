@@ -26,7 +26,7 @@ DEFAULTS: dict[str, str] = {
 
 @dataclass
 class Config:
-    data_root: Path
+    data_root: Path = field(default_factory=lambda: Path.cwd() / "data")
     model_size: str = "small"
     model_path: str | None = None
     device: str = "cpu"
@@ -111,9 +111,27 @@ class Config:
             self.backup_dir = settings["backup_dir"]
 
     def load_from_db(self, db) -> None:
-        saved = db.get_all_settings()
+        if hasattr(db, "get_all_settings"):
+            saved = db.get_all_settings()
+        elif hasattr(db, "execute"):
+            saved = dict(db.execute("SELECT key, value FROM settings").fetchall())
+        else:
+            raise TypeError("db must be a Database instance or sqlite3 connection")
         if saved:
             self.apply(saved)
 
     def save_to_db(self, db) -> None:
-        db.set_many_settings(self.to_dict())
+        if hasattr(db, "set_many_settings"):
+            db.set_many_settings(self.to_dict())
+            return
+
+        if hasattr(db, "execute"):
+            payload = self.to_dict()
+            db.execute("DELETE FROM settings")
+            db.executemany(
+                "INSERT INTO settings (key, value) VALUES (?, ?)",
+                list(payload.items()),
+            )
+            return
+
+        raise TypeError("db must be a Database instance or sqlite3 connection")

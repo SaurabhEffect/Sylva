@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS recordings (
     raw_audio_path TEXT NOT NULL,
     processed_audio_path TEXT,
     sample_rate INTEGER NOT NULL,
+    language TEXT,
     device_info TEXT,
     status TEXT NOT NULL CHECK (status IN ('queued','recorded','processing','done','failed')),
     error TEXT
@@ -66,9 +67,6 @@ CREATE TABLE IF NOT EXISTS recording_tags (
 
 -- ─── Full-text search (FTS5) ─────────────────────────────────────────────────
 CREATE VIRTUAL TABLE IF NOT EXISTS transcript_search USING fts5(
-    recording_id UNINDEXED,
-    transcript_id UNINDEXED,
-    tier UNINDEXED,
     text,
     content='transcripts',
     content_rowid='id',
@@ -76,20 +74,20 @@ CREATE VIRTUAL TABLE IF NOT EXISTS transcript_search USING fts5(
 );
 
 CREATE TRIGGER IF NOT EXISTS transcripts_ai AFTER INSERT ON transcripts BEGIN
-    INSERT INTO transcript_search(rowid, recording_id, transcript_id, tier, text)
-    VALUES (new.id, new.recording_id, new.id, new.tier, new.text);
+    INSERT INTO transcript_search(rowid, text)
+    VALUES (new.id, new.text);
 END;
 
 CREATE TRIGGER IF NOT EXISTS transcripts_ad AFTER DELETE ON transcripts BEGIN
-    INSERT INTO transcript_search(transcript_search, rowid, recording_id, transcript_id, tier, text)
-    VALUES ('delete', old.id, old.recording_id, old.id, old.tier, old.text);
+    INSERT INTO transcript_search(transcript_search, rowid, text)
+    VALUES ('delete', old.id, old.text);
 END;
 
 CREATE TRIGGER IF NOT EXISTS transcripts_au AFTER UPDATE ON transcripts BEGIN
-    INSERT INTO transcript_search(transcript_search, rowid, recording_id, transcript_id, tier, text)
-    VALUES ('delete', old.id, old.recording_id, old.id, old.tier, old.text);
-    INSERT INTO transcript_search(rowid, recording_id, transcript_id, tier, text)
-    VALUES (new.id, new.recording_id, new.id, new.tier, new.text);
+    INSERT INTO transcript_search(transcript_search, rowid, text)
+    VALUES ('delete', old.id, old.text);
+    INSERT INTO transcript_search(rowid, text)
+    VALUES (new.id, new.text);
 END;
 
 -- ─── Settings (key-value store) ──────────────────────────────────────────────

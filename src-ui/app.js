@@ -415,36 +415,38 @@ async function renderSearch() {
 }
 
 async function renderStatistics() {
-  const stats = await invoke("statistics");
-  if (!stats) return;
-  const total = stats.total_duration_seconds;
-  
+  const stats = await invoke("statistics") || {};
+  const total = Number(stats.total_duration_seconds || stats.total_duration || 0);
+  const daily = Array.isArray(stats.daily_activity) ? stats.daily_activity : [];
+  const storage = stats.storage || {};
+  const fillerFrequency = Array.isArray(stats.filler_frequency) ? stats.filler_frequency : [];
+  const counts = daily.map((day) => Number(day.count || 0));
+  const maxCount = counts.length ? Math.max(...counts, 1) : 1;
+
   app.innerHTML = `<section class="page">
     <div class="page-heading pane-static"><div><p class="eyebrow">Your rhythm</p><h1>Statistics</h1></div></div>
     <div class="scroll-area">
       <div class="stat-grid">
         <div class="stat-card accent"><span>Total recording time</span><strong>${formatDuration(total)}</strong><small>Across your local archive</small></div>
-        <div class="stat-card"><span>Recordings</span><strong>${stats.total_recordings}</strong><small>${stats.completed} processed, ${stats.failed} failed</small></div>
-        <div class="stat-card"><span>Storage Usage</span><strong>${formatBytes(stats.storage.total_bytes)}</strong><small>${formatBytes(stats.storage.raw_audio_bytes)} raw audio, ${formatBytes(stats.storage.database_bytes)} DB</small></div>
+        <div class="stat-card"><span>Recordings</span><strong>${Number(stats.total_recordings ?? stats.recording_count ?? 0)}</strong><small>${Number(stats.completed || 0)} processed, ${Number(stats.failed || 0)} failed</small></div>
+        <div class="stat-card"><span>Storage Usage</span><strong>${formatBytes(Number(storage.total_bytes || 0))}</strong><small>${formatBytes(Number(storage.raw_audio_bytes || 0))} raw audio, ${formatBytes(Number(storage.database_bytes || 0))} DB</small></div>
       </div>
       <div class="chart-panel">
         <div class="panel-heading"><h2>Activity</h2><span>Last 30 days</span></div>
         <div class="bars" style="display:flex;align-items:flex-end;gap:4px;height:120px;padding:20px 0;">${
-          stats.daily_activity.length ? stats.daily_activity
-            .map(
-              (day) => {
-                 const maxCount = Math.max(...stats.daily_activity.map(d => d.count));
-                 const height = (day.count / maxCount) * 100;
-                 return `<div style="flex:1;background:var(--primary);height:${height}%" title="${day.date}: ${day.count} recordings"></div>`
-              }
-            )
+          daily.length ? daily
+            .map((day) => {
+              const count = Number(day.count || 0);
+              const height = maxCount ? (count / maxCount) * 100 : 0;
+              return `<div style="flex:1;background:var(--primary);height:${height}%" title="${day.date}: ${count} recordings"></div>`;
+            })
             .join("") : '<p class="label">No activity in the last 30 days</p>'
         }</div>
       </div>
       <div class="stat-grid">
-         <div class="stat-card"><span>Filler Words</span><strong>${stats.total_fillers}</strong><small>Total detected</small></div>
-         <div class="stat-card"><span>Top Filler</span><strong>${stats.filler_frequency?.[0]?.text || 'N/A'}</strong><small>Most frequent</small></div>
-         <div class="stat-card"><span>Stammers</span><strong>${stats.total_stammers}</strong><small>Repetitions detected</small></div>
+         <div class="stat-card"><span>Filler Words</span><strong>${Number(stats.total_fillers || 0)}</strong><small>Total detected</small></div>
+         <div class="stat-card"><span>Top Filler</span><strong>${fillerFrequency[0]?.text || 'N/A'}</strong><small>Most frequent</small></div>
+         <div class="stat-card"><span>Stammers</span><strong>${Number(stats.total_stammers || 0)}</strong><small>Repetitions detected</small></div>
       </div>
     </div>
   </section>`;
@@ -452,22 +454,23 @@ async function renderStatistics() {
 
 async function renderSettings() {
   const settings = await invoke("get_settings") || {};
+  const safeSettings = settings || {};
   app.innerHTML = `<section class="page settings-page">
     <div class="page-heading pane-static"><div><p class="eyebrow">Workspace</p><h1>Settings</h1></div></div>
     <div class="scroll-area">
         <div class="settings-list">
           <label class="setting-row"><span><strong>ASR model size</strong><small>CPU-first transcription model</small></span>
             <select id="setting-model-size" data-key="model_size">
-                <option value="tiny" ${settings.model_size === 'tiny' ? 'selected' : ''}>Tiny</option>
-                <option value="small" ${settings.model_size === 'small' ? 'selected' : ''}>Small</option>
-                <option value="base" ${settings.model_size === 'base' ? 'selected' : ''}>Base</option>
-                <option value="medium" ${settings.model_size === 'medium' ? 'selected' : ''}>Medium</option>
-                <option value="large" ${settings.model_size === 'large' ? 'selected' : ''}>Large</option>
+                <option value="tiny" ${safeSettings.model_size === 'tiny' ? 'selected' : ''}>Tiny</option>
+                <option value="small" ${safeSettings.model_size === 'small' ? 'selected' : ''}>Small</option>
+                <option value="base" ${safeSettings.model_size === 'base' ? 'selected' : ''}>Base</option>
+                <option value="medium" ${safeSettings.model_size === 'medium' ? 'selected' : ''}>Medium</option>
+                <option value="large" ${safeSettings.model_size === 'large' ? 'selected' : ''}>Large</option>
             </select>
           </label>
-          <label class="setting-row"><span><strong>Language detection</strong><small>Allow Hindi, English, and Hinglish switching</small></span><input type="checkbox" id="setting-auto-lang" data-key="auto_detect_language" ${settings.auto_detect_language === 'true' ? 'checked' : ''}></label>
-          <label class="setting-row"><span><strong>Filler detection</strong><small>Annotate common speech fillers</small></span><input type="checkbox" id="setting-fillers" data-key="filler_detection" ${settings.filler_detection === 'true' ? 'checked' : ''}></label>
-          <label class="setting-row"><span><strong>Keep raw audio</strong><small>Preserve original recordings for reprocessing</small></span><input type="checkbox" id="setting-raw" data-key="keep_raw_audio" ${settings.keep_raw_audio === 'true' ? 'checked' : ''}></label>
+          <label class="setting-row"><span><strong>Language detection</strong><small>Allow Hindi, English, and Hinglish switching</small></span><input type="checkbox" id="setting-auto-lang" data-key="auto_detect_language" ${safeSettings.auto_detect_language === 'true' ? 'checked' : ''}></label>
+          <label class="setting-row"><span><strong>Filler detection</strong><small>Annotate common speech fillers</small></span><input type="checkbox" id="setting-fillers" data-key="filler_detection" ${safeSettings.filler_detection === 'true' ? 'checked' : ''}></label>
+          <label class="setting-row"><span><strong>Keep raw audio</strong><small>Preserve original recordings for reprocessing</small></span><input type="checkbox" id="setting-raw" data-key="keep_raw_audio" ${safeSettings.keep_raw_audio === 'true' ? 'checked' : ''}></label>
           <div class="setting-row" style="margin-top:24px;border-top:1px solid hsl(var(--border)/0.25);padding-top:24px">
             <span><strong>Backup</strong><small>Create an offline snapshot of your workspace</small></span>
             <button class="upload-button" id="backup-btn" style="margin-left:auto">${icon("upload", "↓")} Backup DB</button>
@@ -479,9 +482,10 @@ async function renderSettings() {
     </div>
   </section>`;
 
-  document.querySelectorAll(".setting-row input, .setting-row select").forEach(el => {
+  document.querySelectorAll(".setting-row input, .setting-row select").forEach((el) => {
      el.addEventListener("change", async (e) => {
          const key = e.target.dataset.key;
+         if (!key) return;
          const value = e.target.type === 'checkbox' ? (e.target.checked ? 'true' : 'false') : e.target.value;
          await invoke("update_settings", { settings: { [key]: value } });
      });
@@ -492,14 +496,14 @@ async function renderSettings() {
       bStatus.textContent = "Creating database backup...";
       try {
         const res = await invoke("backup", { mode: "db" });
-        bStatus.textContent = res.db_path ? "Database backup created successfully." : "Backup failed.";
+        bStatus.textContent = res?.db_path ? "Database backup created successfully." : "Backup failed.";
       } catch (e) { bStatus.textContent = e.message; }
   });
   document.querySelector("#backup-full-btn").addEventListener("click", async () => {
       bStatus.textContent = "Creating full backup (audio + db)...";
       try {
         const res = await invoke("backup", { mode: "full" });
-        bStatus.textContent = res.manifest_path ? "Full backup bundle created successfully." : "Full backup failed.";
+        bStatus.textContent = res?.manifest_path ? "Full backup bundle created successfully." : "Full backup failed.";
       } catch (e) { bStatus.textContent = e.message; }
   });
 }
