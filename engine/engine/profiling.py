@@ -1,288 +1,368 @@
-"""Performance profiling and benchmarking for Sylva.
+"""Measure transcription time and resident memory on this machine."""
 
-Measures CPU time, memory usage, and latency across pipeline stages.
-Usage: python -m engine.profiling --test-size 30  # 30-minute test recording
-"""
-
+from __future__ import annotations
 import argparse
 import json
-import logging
+import os
+import platform
+import shutil
 import sys
+import tempfile
+import threading
 import time
-import tracemalloc
-from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Dict, Optional
-
-logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO, format="%(message)s")
+from engine import __version__
 
 
-@dataclass
-class TimingProfile:
-    """Timing measurements for a pipeline stage."""
-
-    stage: str
-    duration_seconds: float
-    input_duration_seconds: float  # For realtime comparison
-    realtime_multiplier: float  # duration / input_duration (lower = faster)
-
-
-@dataclass
-class MemoryProfile:
-    """Memory measurements for a pipeline stage."""
-
-    stage: str
-    peak_mb: float
-    current_mb: float
-
-
-@dataclass
-class PerformanceReport:
-    """Complete performance profile."""
-
-    test_duration_seconds: float
-    total_duration_seconds: float
-    stages: Dict[str, Dict]
-    model_config: Dict[str, str]
-    system_info: Dict[str, str]
-
-
-class Profiler:
-    """Context manager for measuring performance of code blocks."""
-
-    def __init__(self, name: str):
-        self.name = name
-        self.start_time = None
-        self.end_time = None
-        self.peak_memory = None
-        self.current_memory = None
-
-    def __enter__(self):
-        tracemalloc.start()
-        self.start_time = time.perf_counter()
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        self.end_time = time.perf_counter()
-        current, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        self.current_memory = current / 1024 / 1024  # Convert to MB
-        self.peak_memory = peak / 1024 / 1024
-
-    @property
-    def elapsed(self) -> float:
-        """Elapsed time in seconds."""
-        if self.start_time is None or self.end_time is None:
-            return 0.0
-        return self.end_time - self.start_time
-
-    def report(self) -> Dict:
-        """Return timing and memory measurements as dict."""
-        return {
-            "stage": self.name,
-            "elapsed_seconds": self.elapsed,
-            "peak_memory_mb": self.peak_memory,
-            "current_memory_mb": self.current_memory,
-        }
-
-
-def profile_recording_to_transcript(
-    duration_seconds: int,
-    model_size: str = "base",
-    device: str = "cpu",
-    compute_type: str = "int8",
-) -> PerformanceReport:
-    """
-    Profile end-to-end recording → transcript pipeline.
-
-    Args:
-        duration_seconds: Synthetic recording duration (won't actually wait)
-        model_size: Whisper model size (base/small/medium/large)
-        device: CPU or GPU
-        compute_type: int8 or float16 or float32
-
-    Returns:
-        Performance report with timing and memory data
-    """
-    logger.info(f"Starting performance profile ({duration_seconds}s recording)...")
-    logger.info(f"Config: model={model_size}, device={device}, compute_type={compute_type}")
-
-    stages = {}
-
-    # Stage 1: Audio capture (synthetic)
-    logger.info("Stage 1: Audio capture...")
-    with Profiler("audio_capture") as p:
-        # Simulate audio capture: create synthetic audio data
-        sample_rate = 16000
-        num_samples = sample_rate * duration_seconds
-        # In practice, this would call sounddevice.rec() and wait
-        # For benchmarking, we just allocate the memory
-        audio = bytearray(num_samples * 2)  # 16-bit audio
-        del audio
-    stages["audio_capture"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB")
-
-    # Stage 2: Preprocessing (resampling, normalization)
-    logger.info("Stage 2: Preprocessing...")
-    with Profiler("preprocessing") as p:
-        # Simulate preprocessing (in practice, calls librosa/scipy)
-        # For benchmarking, just touch the data
-        import numpy as np
-        audio_array = np.zeros(sample_rate * duration_seconds, dtype=np.float32)
-        # Resampling would happen here
-        del audio_array
-    stages["preprocessing"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB")
-
-    # Stage 3: VAD (voice activity detection)
-    logger.info("Stage 3: VAD...")
-    with Profiler("vad") as p:
-        # Silero VAD would run here; for benchmarking, approximate it
-        # VAD is typically 10-20% of overall time
-        time.sleep(0.05)  # Simulated
-    stages["vad"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB")
-
-    # Stage 4: ASR (automatic speech recognition)
-    logger.info("Stage 4: ASR (Whisper)...")
-    with Profiler("asr") as p:
-        # ASR is the slowest stage; with int8 quantization on CPU:
-        # - base: ~8x realtime (80min audio takes 10min)
-        # - small: ~12x realtime
-        # - medium: ~20x realtime
-        # For profiling, we skip actual ASR and just report expected timing
-        realtime_multiplier = {"base": 8, "small": 12, "medium": 20, "large": 30}.get(
-            model_size, 10
-        )
-        simulated_duration = (duration_seconds / 60.0) * realtime_multiplier
-        time.sleep(min(simulated_duration * 0.01, 0.5))  # Simulate a portion
-        # In practice, would call faster_whisper.transcribe()
-    stages["asr"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB (simulated)")
-
-    # Stage 5: Filler/stammer detection
-    logger.info("Stage 5: Filler/stammer detection...")
-    with Profiler("filler_detection") as p:
-        # Filler detection is fast, typically <1% of total time
-        # Just lexicon matching
-        time.sleep(0.01)
-    stages["filler_detection"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB")
-
-    # Stage 6: Rephrase (LLM)
-    logger.info("Stage 6: Rephrase (LLM)...")
-    with Profiler("rephrase") as p:
-        # LLM is slow; with 4B model on CPU:
-        # - Full transcript: ~30-60s per 1000 words
-        # For profiling, simulate a percentage
-        time.sleep(0.05)
-    stages["rephrase"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB (simulated)")
-
-    # Stage 7: Storage (database write)
-    logger.info("Stage 7: Storage...")
-    with Profiler("storage") as p:
-        # Storage is fast, typically <1% of total time
-        time.sleep(0.01)
-    stages["storage"] = p.report()
-    logger.info(f"  {p.elapsed:.2f}s, peak {p.peak_memory:.1f}MB")
-
-    # Summarize
-    total_elapsed = sum(s["elapsed_seconds"] for s in stages.values())
-    peak_overall = max(s["peak_memory_mb"] for s in stages.values())
-
-    logger.info(f"\nPerformance Summary:")
-    logger.info(f"  Total elapsed: {total_elapsed:.2f}s")
-    logger.info(f"  Peak memory: {peak_overall:.1f}MB")
-    logger.info(f"  Realtime factor: ~{total_elapsed / duration_seconds:.1f}x")
-
-    return PerformanceReport(
-        test_duration_seconds=duration_seconds,
-        total_duration_seconds=total_elapsed,
-        stages=stages,
-        model_config={"model_size": model_size, "device": device, "compute_type": compute_type},
-        system_info=_get_system_info(),
-    )
-
-
-def _get_system_info() -> Dict[str, str]:
-    """Collect system information for report context."""
-    import platform
-
+def current_rss_mb() -> float:
+    """Resident memory of this process in MB (0.0 if it cannot be read)."""
     try:
         import psutil
-        cpu_count = psutil.cpu_count(logical=True)
-        memory_total_gb = psutil.virtual_memory().total / (1024**3)
+
+        return psutil.Process().memory_info().rss / (1024 * 1024)
     except ImportError:
-        cpu_count = None
-        memory_total_gb = None
+        try:
+            with open("/proc/self/statm") as handle:
+                return (
+                    int(handle.read().split()[1])
+                    * os.sysconf("SC_PAGE_SIZE")
+                    / (1024 * 1024)
+                )
+        except (OSError, ValueError, IndexError, AttributeError):
+            return 0.0
 
-    return {
-        "platform": platform.system(),
-        "python_version": platform.python_version(),
-        "cpu_count": str(cpu_count) if cpu_count else "unknown",
-        "total_memory_gb": f"{memory_total_gb:.1f}" if memory_total_gb else "unknown",
+
+class PeakSampler:
+    """Samples the process' resident memory in the background and remembers the maximum."""
+
+    def __init__(self, interval: float = 0.05):
+        self.interval = interval
+        self.peak = current_rss_mb()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(
+            target=self._run, name="rss-sampler", daemon=True
+        )
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval):
+            self.peak = max(self.peak, current_rss_mb())
+
+    def __enter__(self) -> PeakSampler:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        self._thread.join(timeout=1)
+        self.peak = max(self.peak, current_rss_mb())
+
+
+def _synthetic_wav(path: Path, seconds: int) -> None:
+    """Speech-like noise bursts with pauses, so the audio side has something to do."""
+    import numpy as np
+    from engine.audio.wavio import SAMPLE_RATE, write_wav
+
+    rng = np.random.default_rng(0)
+    parts = []
+    remaining = seconds * SAMPLE_RATE
+    while remaining > 0:
+        burst = min(remaining, int(rng.uniform(2, 9) * SAMPLE_RATE))
+        t = np.arange(burst) / SAMPLE_RATE
+        parts.append(
+            (
+                2500
+                * np.sin(2 * np.pi * 180 * t)
+                * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))
+            ).astype("<i2")
+        )
+        remaining -= burst
+        pause = min(remaining, int(rng.uniform(0.5, 3) * SAMPLE_RATE))
+        parts.append((rng.normal(0, 12, pause)).astype("<i2"))
+        remaining -= pause
+    write_wav(path, np.concatenate(parts))
+
+
+def profile(
+    audio: Path | None,
+    *,
+    synthetic_seconds: int = 0,
+    model: str = "small",
+    memory_saver: bool = False,
+    beam_size: int | None = None,
+    cpu_threads: int = 0,
+    language: str | None = None,
+    data_root: Path | None = None,
+    run_asr: bool = True,
+) -> dict:
+    """Run the pipeline once on ``audio`` (or generated audio) and return the measurements."""
+    workdir = Path(
+        tempfile.mkdtemp(prefix="sylva-profile-")
+    )  # converted audio can be large: always removed
+    try:
+        return _profile(
+            workdir,
+            audio,
+            synthetic_seconds=synthetic_seconds,
+            model=model,
+            memory_saver=memory_saver,
+            beam_size=beam_size,
+            cpu_threads=cpu_threads,
+            language=language,
+            data_root=data_root,
+            run_asr=run_asr,
+        )
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _profile(
+    workdir: Path,
+    audio: Path | None,
+    *,
+    synthetic_seconds: int,
+    model: str,
+    memory_saver: bool,
+    beam_size: int | None,
+    cpu_threads: int,
+    language: str | None,
+    data_root: Path | None,
+    run_asr: bool,
+) -> dict:
+    from engine.audio.preprocess import prepare_audio
+    from engine.audio.vad import detect_speech
+    from engine.audio.wavio import is_canonical
+    from engine.config import Config, default_data_root
+    from engine.memory_saver import get_memory_info, release_memory
+    from engine.models import ModelManager
+    from engine.pipeline.windowed import transcribe_wav
+
+    baseline = current_rss_mb()
+    memory = get_memory_info()
+    config = Config(
+        data_root or default_data_root()
+    )  # where the app keeps the downloaded models
+    config.model_size = model
+    config.memory_saver_mode = memory_saver
+    if beam_size:
+        config.beam_size = beam_size
+    config.cpu_threads = cpu_threads
+    config.language = language or None
+    report: dict = {
+        "sylva": __version__,
+        "system": {
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "cpu_count": os.cpu_count(),
+            "total_ram_mb": memory.get("total_mb"),
+            "available_ram_mb": memory.get("available_mb"),
+        },
+        "settings": {
+            "model": model,
+            "memory_saver": memory_saver,
+            "beam_size": config.effective_beam_size,
+            "window_seconds": config.window_seconds,
+            "cpu_threads": config.effective_cpu_threads or "auto",
+        },
+        "rss_mb": {"baseline": round(baseline, 1)},
+        "seconds": {},
     }
 
+    if audio is None:
+        audio = workdir / "synthetic.wav"
+        _synthetic_wav(audio, synthetic_seconds)
+        report["audio"] = {
+            "source": f"synthetic {synthetic_seconds} s (noise bursts; not real speech)"
+        }
+    else:
+        report["audio"] = {"source": str(audio)}
 
-def save_profile(report: PerformanceReport, output_path: Path):
-    """Save performance report to JSON file."""
-    data = {
-        "test_duration_seconds": report.test_duration_seconds,
-        "total_duration_seconds": report.total_duration_seconds,
-        "stages": report.stages,
-        "model_config": report.model_config,
-        "system_info": report.system_info,
-    }
-    output_path.write_text(json.dumps(data, indent=2))
-    logger.info(f"Profile saved to {output_path}")
+    with PeakSampler() as sampler:
+        started = time.monotonic()
+        t = time.monotonic()
+        source = audio
+        if not is_canonical(audio):
+            source = workdir / "prepared.wav"
+            prepare_audio(audio, source)
+        report["seconds"]["prepare"] = round(time.monotonic() - t, 2)
+
+        t = time.monotonic()
+        speech = detect_speech(source)
+        report["seconds"]["voice_activity"] = round(time.monotonic() - t, 2)
+        duration = speech["duration_seconds"]
+        report["audio"].update(
+            duration_seconds=round(duration, 1),
+            speech_seconds=round(
+                sum(end - start for start, end in speech["regions"]), 1
+            ),
+        )
+
+        if run_asr:
+            from engine.asr.engine import ASREngine
+
+            models = ModelManager(config.models_dir)
+            asr = ASREngine(models=models)
+            asr.configure(config, models)
+            asr.resolve_model()  # raises MODEL_MISSING with instructions
+            t = time.monotonic()
+            asr._load()
+            report["seconds"]["model_load"] = round(time.monotonic() - t, 2)
+            report["rss_mb"]["after_model_load"] = round(current_rss_mb(), 1)
+            t = time.monotonic()
+            result = transcribe_wav(
+                asr,
+                source,
+                language=config.language,
+                window_seconds=config.window_seconds,
+                speech=speech,
+                trim_memory=memory_saver,
+            )
+            report["seconds"]["transcribe"] = round(time.monotonic() - t, 2)
+            report["transcript"] = {
+                "language": result["language"],
+                "characters": len(result["text"]),
+                "segments": len(result["segments"]),
+            }
+            asr.unload(blocking=True)
+            report["rss_mb"]["after_unload"] = round(current_rss_mb(), 1)
+        total = time.monotonic() - started
+    release_memory()
+    report["seconds"]["total"] = round(total, 2)
+    if duration:
+        report["real_time_factor"] = round(
+            total / duration, 3
+        )  # below 1.0 = faster than real time
+    peak = max(sampler.peak, baseline)
+    report["rss_mb"]["peak"] = round(peak, 1)
+    report["rss_mb"]["peak_over_baseline"] = round(peak - baseline, 1)
+    try:
+        import resource
+
+        peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        report["rss_mb"]["os_reported_peak"] = round(
+            peak_kb / (1024 if sys.platform != "darwin" else 1024 * 1024), 1
+        )
+    except (ImportError, AttributeError):
+        pass
+    return report
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Profile Sylva performance")
-    parser.add_argument(
-        "--test-size",
-        type=int,
-        default=10,
-        help="Test recording duration in seconds (default: 10)",
+def _print(report: dict) -> None:
+    print(f"\nSylva {report['sylva']} on {report['system']['platform']}")
+    print(
+        f"RAM: {report['system']['total_ram_mb']} MB total, {report['system']['available_ram_mb']} MB free at start"
+    )
+    print(
+        f"Audio: {report['audio']['source']}  ({report['audio'].get('duration_seconds')} s, "
+        f"{report['audio'].get('speech_seconds')} s of speech)"
+    )
+    settings = report["settings"]
+    print(
+        f"Settings: model={settings['model']} memory_saver={settings['memory_saver']} "
+        f"beam={settings['beam_size']} window={settings['window_seconds']} s threads={settings['cpu_threads']}"
+    )
+    print("\nTime (seconds)")
+    for stage, value in report["seconds"].items():
+        print(f"  {stage:<16}{value:>8}")
+    if "real_time_factor" in report:
+        print(
+            f"  real-time factor {report['real_time_factor']}  (below 1.0 is faster than real time)"
+        )
+    print("\nMemory (MB resident)")
+    for key, value in report["rss_mb"].items():
+        print(f"  {key:<20}{value:>8}")
+    if "transcript" in report:
+        print(
+            f"\nTranscript: {report['transcript']['characters']} characters in {report['transcript']['segments']} segments"
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m engine.profiling", description=__doc__.split("\n\n")[0]
     )
     parser.add_argument(
-        "--model-size",
-        choices=["base", "small", "medium", "large"],
-        default="base",
-        help="Whisper model size (default: base)",
-    )
-    parser.add_argument(
-        "--device",
-        choices=["cpu", "gpu"],
-        default="cpu",
-        help="Compute device (default: cpu)",
-    )
-    parser.add_argument(
-        "--compute-type",
-        choices=["int8", "float16", "float32"],
-        default="int8",
-        help="Compute type (default: int8)",
-    )
-    parser.add_argument(
-        "--output",
+        "audio",
+        nargs="?",
         type=Path,
-        default=Path("performance_profile.json"),
-        help="Output file for profile (default: performance_profile.json)",
+        help="audio file to transcribe (any supported format)",
     )
-
-    args = parser.parse_args()
-
-    report = profile_recording_to_transcript(
-        duration_seconds=args.test_size,
-        model_size=args.model_size,
-        device=args.device,
-        compute_type=args.compute_type,
+    parser.add_argument(
+        "--synthetic",
+        type=int,
+        metavar="SECONDS",
+        help="generate this much test audio instead of reading a file",
     )
+    parser.add_argument(
+        "--no-model",
+        action="store_true",
+        help="measure only the audio side (conversion, voice detection); no speech model needed",
+    )
+    parser.add_argument(
+        "--model", default="small", help="Whisper model name (default: small)"
+    )
+    parser.add_argument(
+        "--memory-saver",
+        action="store_true",
+        help="use the low-RAM settings (greedy decoding, short windows)",
+    )
+    parser.add_argument(
+        "--beam", type=int, help="beam size (default 5, or 1 with --memory-saver)"
+    )
+    parser.add_argument(
+        "--threads", type=int, default=0, help="CPU threads (default: automatic)"
+    )
+    parser.add_argument("--language", help="force a language code such as hi or en")
+    parser.add_argument(
+        "--data-root",
+        type=Path,
+        help="Sylva data folder that holds the downloaded models",
+    )
+    parser.add_argument("--output", type=Path, help="also write the report as JSON")
+    parser.add_argument(
+        "--download",
+        metavar="MODEL",
+        help="download this Whisper model first (needs internet)",
+    )
+    args = parser.parse_args(argv)
 
-    save_profile(report, args.output)
+    if args.download:
+        from engine.config import Config, default_data_root
+        from engine.models import ModelManager
+
+        root = args.data_root or default_data_root()
+        ModelManager(Config(root).models_dir).download_asr(
+            args.download, lambda f, m: print(f"\r{m}", end="")
+        )
+        print("\nDownloaded.")
+        if not args.audio and not args.synthetic:
+            return 0
+    if not args.audio and not args.synthetic:
+        parser.error("give an audio file, or --synthetic SECONDS")
+    if args.audio and not args.audio.is_file():
+        parser.error(f"audio file not found: {args.audio}")
+    from engine.errors import SylvaError
+
+    try:
+        report = profile(
+            args.audio,
+            synthetic_seconds=args.synthetic or 0,
+            model=args.model,
+            memory_saver=args.memory_saver,
+            beam_size=args.beam,
+            cpu_threads=args.threads,
+            language=args.language,
+            data_root=args.data_root,
+            run_asr=not args.no_model,
+        )
+    except SylvaError as error:
+        print(f"Cannot profile: {error.message}", file=sys.stderr)
+        return 2
+    _print(report)
+    if args.output:
+        args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"\nReport written to {args.output}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
