@@ -31,17 +31,11 @@ def frame_energies(
     for block in iter_pcm16(path, block_frames):
         if cancelled is not None and cancelled():
             break
-        samples = (
-            np.concatenate((carry, block.astype(np.float64)))
-            if carry.size
-            else block.astype(np.float64)
-        )
+        samples = np.concatenate((carry, block.astype(np.float64))) if carry.size else block.astype(np.float64)
         usable = (samples.size // frame_size) * frame_size
         if usable:
             frames = samples[:usable].reshape(-1, frame_size)
-            energies.append(
-                np.sqrt(np.mean(frames * frames, axis=1)).astype(np.float32)
-            )
+            energies.append(np.sqrt(np.mean(frames * frames, axis=1)).astype(np.float32))
         carry = samples[usable:]
         done += block.size
         if progress is not None:
@@ -110,15 +104,9 @@ def detect_speech(
     """Scan a canonical WAV: ``{"regions", "energies", "frame_seconds", "threshold", "duration_seconds"}``.
     ``regions`` is empty (and ``threshold`` is ``None``) for silent audio.
     """
-    energies, frame_seconds = frame_energies(
-        path, progress=progress, cancelled=cancelled
-    )
+    energies, frame_seconds = frame_energies(path, progress=progress, cancelled=cancelled)
     threshold = speech_threshold(energies)
-    regions = (
-        regions_from_energies(energies, frame_seconds, threshold)
-        if threshold is not None
-        else []
-    )
+    regions = regions_from_energies(energies, frame_seconds, threshold) if threshold is not None else []
     return {
         "regions": regions,
         "energies": energies,
@@ -153,9 +141,7 @@ def speech_segments(
     return split_long(intervals, max_chunk_seconds)
 
 
-def split_long(
-    intervals: Iterable[tuple[float, float]], max_seconds: float
-) -> list[dict]:
+def split_long(intervals: Iterable[tuple[float, float]], max_seconds: float) -> list[dict]:
     chunks: list[dict] = []
     for start, end in intervals:
         while end - start > max_seconds:
@@ -194,12 +180,7 @@ def _energy_segments(
     tail = data[usable:]
     level = []
     if usable:
-        level = (
-            np.abs(data[:usable].astype(np.float64))
-            .reshape(-1, frame_size)
-            .mean(axis=1)
-            .tolist()
-        )
+        level = np.abs(data[:usable].astype(np.float64)).reshape(-1, frame_size).mean(axis=1).tolist()
     if tail.size:
         level.append(float(np.abs(tail.astype(np.float64)).mean()))
     intervals: list[tuple[float, float]] = []

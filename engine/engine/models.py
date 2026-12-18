@@ -80,9 +80,7 @@ LLM_MODELS: dict[str, dict] = {
 class _DirProgress:
     """Report download progress by watching a folder grow (the download libraries give no hook)."""
 
-    def __init__(
-        self, folder: Path, expected_bytes: int, progress: ProgressFn | None, label: str
-    ):
+    def __init__(self, folder: Path, expected_bytes: int, progress: ProgressFn | None, label: str):
         self.folder = folder
         self.expected = max(1, expected_bytes)
         self.progress = progress
@@ -117,9 +115,7 @@ class _DirProgress:
                     f"{self.label}: {done // MB} of ~{self.expected // MB} MB",
                 )
 
-        self._thread = threading.Thread(
-            target=watch, name="download-progress", daemon=True
-        )
+        self._thread = threading.Thread(target=watch, name="download-progress", daemon=True)
         self._thread.start()
         return self
 
@@ -174,9 +170,7 @@ class ModelManager:
         if explicit:
             return Path(explicit).expanduser()
         home = os.environ.get("HF_HOME", "").strip()
-        return (
-            Path(home).expanduser() if home else Path.home() / ".cache" / "huggingface"
-        ) / "hub"
+        return (Path(home).expanduser() if home else Path.home() / ".cache" / "huggingface") / "hub"
 
     def _cached_snapshot(self, repo: str) -> Path | None:
         """The newest complete download of ``repo`` in the Hugging Face cache layout.
@@ -198,13 +192,9 @@ class ModelManager:
         except OSError:
             return None
         if pinned:
-            newest_first.sort(
-                key=lambda p: p.name != pinned
-            )  # stable: the pinned revision first, the rest by age
+            newest_first.sort(key=lambda p: p.name != pinned)  # stable: the pinned revision first, the rest by age
         for candidate in newest_first:
-            if (candidate / "model.bin").exists() and (
-                candidate / "config.json"
-            ).exists():
+            if (candidate / "model.bin").exists() and (candidate / "config.json").exists():
                 return candidate
         return None
 
@@ -213,9 +203,7 @@ class ModelManager:
         if not name:
             return None
         direct = Path(name).expanduser()
-        looks_like_path = (
-            direct.is_absolute() or name.startswith(("~", ".")) or "\\" in name
-        )
+        looks_like_path = direct.is_absolute() or name.startswith(("~", ".")) or "\\" in name
         if looks_like_path and direct.is_dir():
             return str(direct)
         repo = self._asr_repo(name)
@@ -300,12 +288,8 @@ class ModelManager:
         target = self.llm_dir / name
         target.mkdir(parents=True, exist_ok=True)
         try:
-            with _DirProgress(
-                target, info["size_mb"] * MB, progress, f"Downloading {info['label']}"
-            ):
-                path = hf_hub_download(
-                    repo_id=info["repo"], filename=info["file"], local_dir=str(target)
-                )
+            with _DirProgress(target, info["size_mb"] * MB, progress, f"Downloading {info['label']}"):
+                path = hf_hub_download(repo_id=info["repo"], filename=info["file"], local_dir=str(target))
         except Exception as error:  # noqa: BLE001
             raise SylvaError(
                 SylvaErrorCode.MODEL_DOWNLOAD_FAILED,

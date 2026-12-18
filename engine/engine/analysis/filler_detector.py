@@ -8,9 +8,7 @@ from engine.text import TOKEN_RE
 TYPE_HESITATION = "hesitation"
 TYPE_DISCOURSE = "discourse"
 TYPE_HINGLISH = "hinglish"
-_HESITATION_RE = re.compile(
-    r"^(?:u+m+|u+h+|u+hm+|e+r+m*|e+h+|a+h+|h+m+|m+h?m+|mhm)$", re.IGNORECASE
-)
+_HESITATION_RE = re.compile(r"^(?:u+m+|u+h+|u+hm+|e+r+m*|e+h+|a+h+|h+m+|m+h?m+|mhm)$", re.IGNORECASE)
 _DEVANAGARI_HESITATIONS = frozenset({"उम", "उम्", "अम्", "हम्म", "ऊँ", "ऊं"})
 _SIMPLE_DISCOURSE = frozenset({"basically", "actually"})
 _HINGLISH_ALWAYS = frozenset({"yaani", "yani", "yaanii", "यानी", "यानि"})
@@ -60,9 +58,7 @@ _MATLAB_NOUN_LEFT = frozenset(
         "क्या",
     }
 )
-_MATLAB_NOUN_RIGHT = frozenset(
-    {"hai", "hain", "nahi", "nahin", "kya", "है", "हैं", "नहीं", "क्या", "tha", "था"}
-)
+_MATLAB_NOUN_RIGHT = frozenset({"hai", "hain", "nahi", "nahin", "kya", "है", "हैं", "नहीं", "क्या", "tha", "था"})
 
 _PHRASES: tuple[tuple[tuple[str, ...], str], ...] = (
     (("kehne", "ka", "matlab"), TYPE_HINGLISH),
@@ -98,9 +94,7 @@ _BE = frozenset(
         "who's",
     }
 )
-_CONNECTORS = frozenset(
-    {"just", "so", "and", "but", "or", "then", "like", "really", "pretty", "very"}
-)
+_CONNECTORS = frozenset({"just", "so", "and", "but", "or", "then", "like", "really", "pretty", "very"})
 _SUBJECT_PRONOUNS = frozenset({"i", "we", "you", "he", "she", "they", "it"})
 _LIKE_VERB_LEFT = frozenset(
     {
@@ -322,8 +316,7 @@ class _Tok:
 
 def _tokens(text: str) -> list[_Tok]:
     return [
-        _Tok(m.group(), m.start(), m.end(), m.group().casefold().replace("’", "'"))
-        for m in TOKEN_RE.finditer(text)
+        _Tok(m.group(), m.start(), m.end(), m.group().casefold().replace("’", "'")) for m in TOKEN_RE.finditer(text)
     ]
 
 
@@ -331,9 +324,7 @@ def _gap_has_punct(text: str, start: int, end: int) -> bool:
     return any(ch in _PUNCT for ch in text[start:end])
 
 
-def _context(
-    text: str, toks: list[_Tok], first: int, last: int
-) -> tuple[str | None, str | None, bool, bool]:
+def _context(text: str, toks: list[_Tok], first: int, last: int) -> tuple[str | None, str | None, bool, bool]:
     """(previous word, next word, punctuation/start before, punctuation/end after)."""
     prev = toks[first - 1] if first > 0 else None
     nxt = toks[last + 1] if last + 1 < len(toks) else None
@@ -346,9 +337,7 @@ def _context(
     return (prev.norm if prev else None, nxt.norm if nxt else None, left_p, right_p)
 
 
-def _like_is_filler(
-    prev: str | None, nxt: str | None, left_p: bool, right_p: bool
-) -> bool:
+def _like_is_filler(prev: str | None, nxt: str | None, left_p: bool, right_p: bool) -> bool:
     if left_p and right_p:
         return True
     if prev in _LIKE_VERB_LEFT:
@@ -378,10 +367,7 @@ def detect_fillers(text: str, segments: list[dict] | None = None) -> list[dict]:
     """Find filler words. See the module docstring for the offset/timing convention."""
     units: list[tuple[int | None, str, dict | None]]
     if segments:
-        units = [
-            (index, segment.get("text", "") or "", segment)
-            for index, segment in enumerate(segments)
-        ]
+        units = [(index, segment.get("text", "") or "", segment) for index, segment in enumerate(segments)]
     else:
         units = [(None, text or "", None)]
     results: list[dict] = []
@@ -415,10 +401,7 @@ def _scan(text: str):
             j = i + len(words) - 1
             if j >= len(toks) or tuple(t.norm for t in toks[i : j + 1]) != words:
                 continue
-            if any(
-                _gap_has_punct(text, toks[k].end, toks[k + 1].start)
-                for k in range(i, j)
-            ):
+            if any(_gap_has_punct(text, toks[k].end, toks[k + 1].start) for k in range(i, j)):
                 continue
             prev, nxt, left_p, right_p = _context(text, toks, i, j)
             if _phrase_is_filler(words, prev, nxt, left_p, right_p):
@@ -452,9 +435,7 @@ def _scan(text: str):
         i += 1
 
 
-def _span_ms(
-    segment: dict | None, start_char: int, end_char: int, length: int
-) -> tuple[int, int]:
+def _span_ms(segment: dict | None, start_char: int, end_char: int, length: int) -> tuple[int, int]:
     """Interpolate the time of a character span inside its segment."""
     if not segment:
         return 0, 0
@@ -528,11 +509,7 @@ def _remove_spans(text: str, spans: list[tuple[int, int]]) -> str:
 
 def remove_fillers(text: str, fillers: list[dict]) -> str:
     """Remove ``fillers`` (offsets relative to ``text``) and tidy the result."""
-    spans = [
-        (item["start_char"], item["end_char"])
-        for item in fillers
-        if item.get("start_char") is not None
-    ]
+    spans = [(item["start_char"], item["end_char"]) for item in fillers if item.get("start_char") is not None]
     return _remove_spans(text, spans)
 
 
@@ -542,16 +519,10 @@ def clean_segments(segments: list[dict], fillers: list[dict]) -> list[dict]:
     for item in fillers:
         index = item.get("segment")
         if index is not None and item.get("start_char") is not None:
-            by_segment.setdefault(index, []).append(
-                (item["start_char"], item["end_char"])
-            )
+            by_segment.setdefault(index, []).append((item["start_char"], item["end_char"]))
     cleaned = []
     for index, segment in enumerate(segments):
-        text = (
-            _remove_spans(segment["text"], by_segment[index])
-            if index in by_segment
-            else segment["text"]
-        )
+        text = _remove_spans(segment["text"], by_segment[index]) if index in by_segment else segment["text"]
         if text and any(ch.isalnum() for ch in text):
             cleaned.append({**segment, "text": text})
     return cleaned

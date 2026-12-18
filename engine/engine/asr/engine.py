@@ -83,9 +83,7 @@ class ASREngine:
         name = self.model_size
         if self.ram_guard:
             installed = self.models.installed_asr_names()
-            choice = choose_model(
-                name, get_memory_info().get("available_mb"), installed
-            )
+            choice = choose_model(name, get_memory_info().get("available_mb"), installed)
             if choice.reason:
                 logger.warning("RAM guard: %s", choice.reason)
             name = choice.name
@@ -104,9 +102,7 @@ class ASREngine:
     @property
     def model_label(self) -> str:
         """Value stored as ``model_used`` in the database."""
-        name = self._loaded_name or (
-            Path(self.model_path).name if self.model_path else self.model_size
-        )
+        name = self._loaded_name or (Path(self.model_path).name if self.model_path else self.model_size)
         return f"faster-whisper:{name}"
 
     @property
@@ -180,18 +176,12 @@ class ASREngine:
                     )
                     self._last_used = time.monotonic()
                     return model
-                except (
-                    ValueError
-                ) as error:  # unsupported compute type on this device: try the next
+                except ValueError as error:  # unsupported compute type on this device: try the next
                     last = error
-                    logger.warning(
-                        "compute_type '%s' not usable: %s", compute_type, error
-                    )
+                    logger.warning("compute_type '%s' not usable: %s", compute_type, error)
                 except Exception as error:  # noqa: BLE001
                     raise self._translate_load_error(error, name) from error
-            raise self._translate_load_error(
-                last or RuntimeError("unknown"), name
-            ) from last
+            raise self._translate_load_error(last or RuntimeError("unknown"), name) from last
 
     @staticmethod
     def _translate_load_error(error: BaseException, name: str) -> SylvaError:
@@ -296,9 +286,7 @@ class ASREngine:
             except SylvaError:
                 raise
             except Exception as error:  # noqa: BLE001
-                raise translate_exception(
-                    error, default=SylvaErrorCode.ASR_FAILED, context="transcription"
-                ) from error
+                raise translate_exception(error, default=SylvaErrorCode.ASR_FAILED, context="transcription") from error
             finally:
                 self._last_used = time.monotonic()
         return {
@@ -366,9 +354,7 @@ class ASREngine:
                 cancelled=cancelled,
             )
 
-    def transcribe_chunk(
-        self, audio_path: Path | str, language: str | None = None
-    ) -> dict:
+    def transcribe_chunk(self, audio_path: Path | str, language: str | None = None) -> dict:
         from engine.audio.wavio import read_window
 
         samples = read_window(audio_path, 0.0, 1e9)

@@ -74,14 +74,8 @@ class Orchestrator:
         self.asr = asr
         self.models = models or ModelManager(config.models_dir)
         if rephraser is None:
-            path = (
-                self.models.llm_path(config.rephrase_model)
-                if config.rephrase_model
-                else None
-            )
-            rephraser = LocalRephraser(
-                model_path=path, n_threads=config.effective_cpu_threads
-            )
+            path = self.models.llm_path(config.rephrase_model) if config.rephrase_model else None
+            rephraser = LocalRephraser(model_path=path, n_threads=config.effective_cpu_threads)
         self.rephraser = rephraser
 
     def process(
@@ -94,23 +88,17 @@ class Orchestrator:
         """Process a recording; returns the transcription result (``text``, ``language``, ``segments``, ...)."""
         recording = self.database.get_recording(recording_id)
         if recording is None:
-            raise not_found(
-                f"Recording not found: {recording_id}", recording=recording_id
-            )
+            raise not_found(f"Recording not found: {recording_id}", recording=recording_id)
         report = _Reporter(progress)
         self.database.update_recording(recording_id, status="processing", error=None)
         try:
             return self._run(recording, report, cancelled)
         except Cancelled:
             has_text = bool(self.database.get_transcripts(recording_id))
-            self.database.update_recording(
-                recording_id, status="done" if has_text else "recorded", error=None
-            )
+            self.database.update_recording(recording_id, status="done" if has_text else "recorded", error=None)
             raise
         except Exception as error:
-            self.database.update_recording(
-                recording_id, status="failed", error=_message(error)
-            )
+            self.database.update_recording(recording_id, status="failed", error=_message(error))
             raise
         finally:
             self._release()
@@ -122,11 +110,7 @@ class Orchestrator:
         report("preparing", 0.0, "Preparing audio")
         raw, processed = self._prepare(recording, report, cancelled)
         info = wav_info(processed)
-        duration = (
-            info["duration_seconds"]
-            if info
-            else float(recording.get("duration_seconds") or 0.0)
-        )
+        duration = info["duration_seconds"] if info else float(recording.get("duration_seconds") or 0.0)
         result = self._transcribe(processed, report, cancelled)
         text = result.get("text", "") or ""
         segments = list(result.get("segments") or [])
@@ -139,9 +123,7 @@ class Orchestrator:
         report("cleaning", 0.0, "Finding fillers and stammers")
         use_segments = segments or None
         fillers = detect_fillers(text, use_segments) if config.filler_detection else []
-        stammers = (
-            detect_stammers(text, use_segments) if config.stammer_detection else []
-        )
+        stammers = detect_stammers(text, use_segments) if config.stammer_detection else []
         if segments:
             clean_segs = clean_segments(segments, fillers)
             clean_text = " ".join(item["text"] for item in clean_segs)
@@ -161,13 +143,9 @@ class Orchestrator:
         model = result.get("model") or "unknown"
         with self.database.transaction():
             self.database.clear_transcripts(recording_id)
-            raw_id = self.database.add_transcript(
-                recording_id, text, segments, model, language, "raw"
-            )
+            raw_id = self.database.add_transcript(recording_id, text, segments, model, language, "raw")
             self.database.add_annotations(raw_id, fillers, stammers)
-            self.database.add_transcript(
-                recording_id, clean_text, clean_segs, model, language, "clean"
-            )
+            self.database.add_transcript(recording_id, clean_text, clean_segs, model, language, "clean")
             if rephrased_segments is not None:
                 self.database.add_transcript(
                     recording_id,
@@ -196,15 +174,11 @@ class Orchestrator:
             "warnings": warnings,
         }
 
-    def _prepare(
-        self, recording: dict, report: _Reporter, cancelled
-    ) -> tuple[Path | None, Path]:
+    def _prepare(self, recording: dict, report: _Reporter, cancelled) -> tuple[Path | None, Path]:
         """Return ``(raw, processed)``; ``processed`` is always a canonical WAV."""
         config = self.config
         raw = resolve_audio_path(recording.get("raw_audio_path"), config.data_root)
-        saved = resolve_audio_path(
-            recording.get("processed_audio_path"), config.data_root
-        )
+        saved = resolve_audio_path(recording.get("processed_audio_path"), config.data_root)
         saved_ok = saved is not None and is_canonical(saved)
         if raw is None and not saved_ok:
             raise SylvaError(
@@ -216,20 +190,14 @@ class Orchestrator:
             report("preparing", 1.0, "Audio ready")
             return raw, raw  # already the format Whisper wants: no duplicate copy
         if raw is None:
-            assert (
-                saved is not None
-            )  # guaranteed by the check above: no raw file means a usable converted copy
+            assert saved is not None  # guaranteed by the check above: no raw file means a usable converted copy
             report("preparing", 1.0, "Audio ready")
             return (
                 None,
                 saved,
             )  # the original was deleted; the converted copy is all there is
         target = config.processed_audio_dir / f"{_safe_name(recording['id'])}.wav"
-        if (
-            target.is_file()
-            and is_canonical(target)
-            and target.stat().st_mtime >= raw.stat().st_mtime
-        ):
+        if target.is_file() and is_canonical(target) and target.stat().st_mtime >= raw.stat().st_mtime:
             report("preparing", 1.0, "Audio ready")
             return raw, target
         prepare_audio(
@@ -245,19 +213,13 @@ class Orchestrator:
         asr = self.asr
         language = config.language or None
         if hasattr(asr, "transcribe_array") or hasattr(asr, "transcribe_chunk"):
-            engine = (
-                asr
-                if hasattr(asr, "transcribe_array")
-                else ChunkFileAdapter(asr, config.tmp_dir)
-            )
+            engine = asr if hasattr(asr, "transcribe_array") else ChunkFileAdapter(asr, config.tmp_dir)
             report("analyzing", 0.0, "Looking for speech")
             from engine.audio.vad import detect_speech
 
             speech = detect_speech(
                 processed,
-                progress=lambda fraction: report(
-                    "analyzing", fraction, "Looking for speech"
-                ),
+                progress=lambda fraction: report("analyzing", fraction, "Looking for speech"),
                 cancelled=cancelled,
             )
             if cancelled is not None and cancelled():
@@ -274,9 +236,7 @@ class Orchestrator:
                 initial_prompt=config.initial_prompt or None,
                 window_seconds=config.window_seconds,
                 speech=speech,
-                progress=lambda fraction, message: report(
-                    "transcribing", fraction, message
-                ),
+                progress=lambda fraction, message: report("transcribing", fraction, message),
                 cancelled=cancelled,
                 trim_memory=config.memory_saver_mode,
             )
@@ -286,15 +246,9 @@ class Orchestrator:
         report("transcribing", 1.0, "Transcribed")
         return result
 
-    def _rephrase(
-        self, clean_segs, clean_text, duration, language, report, cancelled, warnings
-    ):
+    def _rephrase(self, clean_segs, clean_text, duration, language, report, cancelled, warnings):
         rephraser = self.rephraser
-        source = clean_segs or (
-            [{"start": 0.0, "end": duration, "text": clean_text}]
-            if clean_text.strip()
-            else []
-        )
+        source = clean_segs or ([{"start": 0.0, "end": duration, "text": clean_text}] if clean_text.strip() else [])
         uses_model = bool(getattr(rephraser, "model_path", None))
         if uses_model:
             unload = getattr(self.asr, "unload", None)
@@ -310,9 +264,7 @@ class Orchestrator:
                     source,
                     language,
                     cancelled=cancelled,
-                    progress=lambda fraction, message: report(
-                        "rephrasing", fraction, message
-                    ),
+                    progress=lambda fraction, message: report("rephrasing", fraction, message),
                 )
                 warnings.extend(getattr(rephraser, "last_warnings", []) or [])
                 text = join_paragraphs(segments)
@@ -331,17 +283,12 @@ class Orchestrator:
             uses_model = False
         report("rephrasing", 1.0, "Rephrased")
         if uses_model:
-            label = (
-                getattr(rephraser, "model_label", None)
-                or Path(str(rephraser.model_path)).name
-            )
+            label = getattr(rephraser, "model_label", None) or Path(str(rephraser.model_path)).name
         else:
             label = "polish"
         return segments, text, label
 
-    def _apply_retention(
-        self, recording_id: str, raw: Path | None, processed: Path
-    ) -> None:
+    def _apply_retention(self, recording_id: str, raw: Path | None, processed: Path) -> None:
         """Delete the audio the user chose not to keep (never the only copy)."""
         config = self.config
         if raw is None or raw.resolve() == processed.resolve():
@@ -349,14 +296,8 @@ class Orchestrator:
         try:
             if not config.keep_raw_audio and raw.is_file():
                 raw.unlink()
-                logger.info(
-                    "Deleted original audio of %s (keep_raw_audio is off)", recording_id
-                )
-            if (
-                not config.keep_processed_audio
-                and processed.is_file()
-                and raw.is_file()
-            ):
+                logger.info("Deleted original audio of %s (keep_raw_audio is off)", recording_id)
+            if not config.keep_processed_audio and processed.is_file() and raw.is_file():
                 processed.unlink()
                 self.database.update_recording(recording_id, processed_audio_path=None)
                 logger.info(

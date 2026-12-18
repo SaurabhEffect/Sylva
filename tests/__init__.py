@@ -1,9 +1,11 @@
-"""Sylva comprehensive test suite.
+"""Sylva's tests.
 
-Covers Phase 1-4 regression, Phase 5 edge cases, performance, and hardening.
+The engine tests run the real engine with a stand-in speech model, so they need no model files and no internet.
+The browser tests in tests/ui drive the real pages in headless Chromium against the real engine.
 
 Run with:
-    pytest tests/ -v
-    pytest tests/ -v -m "not slow"  # Skip slow tests
-    pytest tests/test_comprehensive.py::TestPhase4Storage -v  # Specific class
+    python run_tests.py                      # everything
+    python run_tests.py --quick              # leave out the slow tests and the browser tests
+    pytest tests/test_storage.py -v          # one file
+    pytest -m slow                           # only the slow tests
 """

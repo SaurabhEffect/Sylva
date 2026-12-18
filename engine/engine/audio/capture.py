@@ -28,9 +28,7 @@ QUEUE_BLOCKS = 600
 
 
 class AudioCapture:
-    def __init__(
-        self, output_dir: Path | str, sample_rate: int = SAMPLE_RATE, channels: int = 1
-    ):
+    def __init__(self, output_dir: Path | str, sample_rate: int = SAMPLE_RATE, channels: int = 1):
         self.output_dir = Path(output_dir)
         self.sample_rate = sample_rate
         self.channels = channels
@@ -106,9 +104,7 @@ class AudioCapture:
     def start(self, device: int | None = None, recording_id: str | None = None) -> dict:
         with self._lock:
             if self._stream is not None:
-                raise SylvaError(
-                    SylvaErrorCode.BUSY, "A recording is already in progress."
-                )
+                raise SylvaError(SylvaErrorCode.BUSY, "A recording is already in progress.")
             try:
                 import sounddevice as sd
             except (ImportError, OSError) as error:
@@ -160,9 +156,7 @@ class AudioCapture:
                 raise translate_exception(
                     error, default=SylvaErrorCode.RECORDING_FAILED, path=self.output_dir
                 ) from error
-            self._thread = threading.Thread(
-                target=self._write_loop, name="audio-writer", daemon=True
-            )
+            self._thread = threading.Thread(target=self._write_loop, name="audio-writer", daemon=True)
             self._thread.start()
             self._started_at = datetime.now(UTC).isoformat()
             return {
@@ -199,9 +193,7 @@ class AudioCapture:
                 return stream, rate, name
             except Exception as error:
                 last = error
-                logger.warning(
-                    "Could not open the microphone at %d Hz: %s", rate, error
-                )
+                logger.warning("Could not open the microphone at %d Hz: %s", rate, error)
         raise SylvaError(
             SylvaErrorCode.MICROPHONE_NOT_AVAILABLE,
             f"The microphone could not be opened ({last}). Check that it is connected and that "
@@ -232,9 +224,7 @@ class AudioCapture:
                             {"free_space_mb": free},
                         )
             except OSError as error:
-                self._error = translate_exception(
-                    error, default=SylvaErrorCode.RECORDING_FAILED, path=self.output_dir
-                )
+                self._error = translate_exception(error, default=SylvaErrorCode.RECORDING_FAILED, path=self.output_dir)
                 logger.error("Recording write failed: %s", error)
 
     def _abort_stream(self) -> None:
@@ -285,9 +275,7 @@ class AudioCapture:
     def stop(self) -> dict:
         with self._lock:
             if self._stream is None:
-                raise SylvaError(
-                    SylvaErrorCode.NOT_FOUND, "No recording is in progress."
-                )
+                raise SylvaError(SylvaErrorCode.NOT_FOUND, "No recording is in progress.")
             self._finish_writer()
             path = self.path
             recording_id = self.recording_id
@@ -331,9 +319,7 @@ class AudioCapture:
             self._writer = None
             return True
 
-    def import_audio(
-        self, source: Path | str, *, move: bool = False, recording_id: str | None = None
-    ) -> dict:
+    def import_audio(self, source: Path | str, *, move: bool = False, recording_id: str | None = None) -> dict:
         """Store ``source`` (any supported format) as the raw audio of a new recording.
         The file is kept exactly as it is. ``move=True`` renames it into place (used for
         uploads in the temporary folder) instead of copying.
@@ -371,9 +357,7 @@ class AudioCapture:
                 shutil.copyfile(source, destination)
         except OSError as error:
             destination.unlink(missing_ok=True)
-            raise translate_exception(
-                error, default=SylvaErrorCode.STORAGE_FAILED, path=self.output_dir
-            ) from error
+            raise translate_exception(error, default=SylvaErrorCode.STORAGE_FAILED, path=self.output_dir) from error
         return {
             "id": recording_id,
             "path": str(destination),
@@ -399,9 +383,7 @@ class AudioCapture:
                         "The WAV file must use 16-bit PCM audio.",
                     )
         except (wave.Error, EOFError) as error:
-            raise SylvaError(
-                SylvaErrorCode.AUDIO_FORMAT_INVALID, f"Not a valid WAV file ({error})."
-            ) from error
+            raise SylvaError(SylvaErrorCode.AUDIO_FORMAT_INVALID, f"Not a valid WAV file ({error}).") from error
         return self.import_audio(source)
 
 

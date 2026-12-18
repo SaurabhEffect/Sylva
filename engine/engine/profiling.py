@@ -23,11 +23,7 @@ def current_rss_mb() -> float:
     except ImportError:
         try:
             with open("/proc/self/statm") as handle:
-                return (
-                    int(handle.read().split()[1])
-                    * os.sysconf("SC_PAGE_SIZE")
-                    / (1024 * 1024)
-                )
+                return int(handle.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
         except (OSError, ValueError, IndexError, AttributeError):
             return 0.0
 
@@ -39,9 +35,7 @@ class PeakSampler:
         self.interval = interval
         self.peak = current_rss_mb()
         self._stop = threading.Event()
-        self._thread = threading.Thread(
-            target=self._run, name="rss-sampler", daemon=True
-        )
+        self._thread = threading.Thread(target=self._run, name="rss-sampler", daemon=True)
 
     def _run(self) -> None:
         while not self._stop.wait(self.interval):
@@ -68,13 +62,7 @@ def _synthetic_wav(path: Path, seconds: int) -> None:
     while remaining > 0:
         burst = min(remaining, int(rng.uniform(2, 9) * SAMPLE_RATE))
         t = np.arange(burst) / SAMPLE_RATE
-        parts.append(
-            (
-                2500
-                * np.sin(2 * np.pi * 180 * t)
-                * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))
-            ).astype("<i2")
-        )
+        parts.append((2500 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))).astype("<i2"))
         remaining -= burst
         pause = min(remaining, int(rng.uniform(0.5, 3) * SAMPLE_RATE))
         parts.append((rng.normal(0, 12, pause)).astype("<i2"))
@@ -95,9 +83,7 @@ def profile(
     run_asr: bool = True,
 ) -> dict:
     """Run the pipeline once on ``audio`` (or generated audio) and return the measurements."""
-    workdir = Path(
-        tempfile.mkdtemp(prefix="sylva-profile-")
-    )  # converted audio can be large: always removed
+    workdir = Path(tempfile.mkdtemp(prefix="sylva-profile-"))  # converted audio can be large: always removed
     try:
         return _profile(
             workdir,
@@ -138,9 +124,7 @@ def _profile(
 
     baseline = current_rss_mb()
     memory = get_memory_info()
-    config = Config(
-        data_root or default_data_root()
-    )  # where the app keeps the downloaded models
+    config = Config(data_root or default_data_root())  # where the app keeps the downloaded models
     config.model_size = model
     config.memory_saver_mode = memory_saver
     if beam_size:
@@ -170,9 +154,7 @@ def _profile(
     if audio is None:
         audio = workdir / "synthetic.wav"
         _synthetic_wav(audio, synthetic_seconds)
-        report["audio"] = {
-            "source": f"synthetic {synthetic_seconds} s (noise bursts; not real speech)"
-        }
+        report["audio"] = {"source": f"synthetic {synthetic_seconds} s (noise bursts; not real speech)"}
     else:
         report["audio"] = {"source": str(audio)}
 
@@ -191,9 +173,7 @@ def _profile(
         duration = speech["duration_seconds"]
         report["audio"].update(
             duration_seconds=round(duration, 1),
-            speech_seconds=round(
-                sum(end - start for start, end in speech["regions"]), 1
-            ),
+            speech_seconds=round(sum(end - start for start, end in speech["regions"]), 1),
         )
 
         if run_asr:
@@ -228,9 +208,7 @@ def _profile(
     release_memory()
     report["seconds"]["total"] = round(total, 2)
     if duration:
-        report["real_time_factor"] = round(
-            total / duration, 3
-        )  # below 1.0 = faster than real time
+        report["real_time_factor"] = round(total / duration, 3)  # below 1.0 = faster than real time
     peak = max(sampler.peak, baseline)
     report["rss_mb"]["peak"] = round(peak, 1)
     report["rss_mb"]["peak_over_baseline"] = round(peak - baseline, 1)
@@ -238,9 +216,7 @@ def _profile(
         import resource
 
         peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        report["rss_mb"]["os_reported_peak"] = round(
-            peak_kb / (1024 if sys.platform != "darwin" else 1024 * 1024), 1
-        )
+        report["rss_mb"]["os_reported_peak"] = round(peak_kb / (1024 if sys.platform != "darwin" else 1024 * 1024), 1)
     except (ImportError, AttributeError):
         pass
     return report
@@ -248,9 +224,7 @@ def _profile(
 
 def _print(report: dict) -> None:
     print(f"\nSylva {report['sylva']} on {report['system']['platform']}")
-    print(
-        f"RAM: {report['system']['total_ram_mb']} MB total, {report['system']['available_ram_mb']} MB free at start"
-    )
+    print(f"RAM: {report['system']['total_ram_mb']} MB total, {report['system']['available_ram_mb']} MB free at start")
     print(
         f"Audio: {report['audio']['source']}  ({report['audio'].get('duration_seconds')} s, "
         f"{report['audio'].get('speech_seconds')} s of speech)"
@@ -264,9 +238,7 @@ def _print(report: dict) -> None:
     for stage, value in report["seconds"].items():
         print(f"  {stage:<16}{value:>8}")
     if "real_time_factor" in report:
-        print(
-            f"  real-time factor {report['real_time_factor']}  (below 1.0 is faster than real time)"
-        )
+        print(f"  real-time factor {report['real_time_factor']}  (below 1.0 is faster than real time)")
     print("\nMemory (MB resident)")
     for key, value in report["rss_mb"].items():
         print(f"  {key:<20}{value:>8}")
@@ -277,9 +249,7 @@ def _print(report: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="python -m engine.profiling", description=__doc__.split("\n\n")[0]
-    )
+    parser = argparse.ArgumentParser(prog="python -m engine.profiling", description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "audio",
         nargs="?",
@@ -297,20 +267,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="measure only the audio side (conversion, voice detection); no speech model needed",
     )
-    parser.add_argument(
-        "--model", default="small", help="Whisper model name (default: small)"
-    )
+    parser.add_argument("--model", default="small", help="Whisper model name (default: small)")
     parser.add_argument(
         "--memory-saver",
         action="store_true",
         help="use the low-RAM settings (greedy decoding, short windows)",
     )
-    parser.add_argument(
-        "--beam", type=int, help="beam size (default 5, or 1 with --memory-saver)"
-    )
-    parser.add_argument(
-        "--threads", type=int, default=0, help="CPU threads (default: automatic)"
-    )
+    parser.add_argument("--beam", type=int, help="beam size (default 5, or 1 with --memory-saver)")
+    parser.add_argument("--threads", type=int, default=0, help="CPU threads (default: automatic)")
     parser.add_argument("--language", help="force a language code such as hi or en")
     parser.add_argument(
         "--data-root",
@@ -330,9 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         from engine.models import ModelManager
 
         root = args.data_root or default_data_root()
-        ModelManager(Config(root).models_dir).download_asr(
-            args.download, lambda f, m: print(f"\r{m}", end="")
-        )
+        ModelManager(Config(root).models_dir).download_asr(args.download, lambda f, m: print(f"\r{m}", end=""))
         print("\nDownloaded.")
         if not args.audio and not args.synthetic:
             return 0

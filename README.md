@@ -1,514 +1,161 @@
-# Sylva: Offline Speech-to-Text
+# Sylva
 
-A two-process offline speech-to-text application built with Tauri (desktop shell) and Python (ML engine). Record audio, transcribe with Whisper, detect fillers/stammers, rephrase with LLM, and search across recordings — **all on your machine, nothing leaves your computer**.
+Private speech-to-text for Hindi, English and Hinglish.
 
-**Status:** Phase 5 (Production hardening & packaging) — v0.1.0 beta
+Record your voice or import an audio file, and Sylva turns it into searchable text and shows where you use filler
+words or stammer. Everything happens on your own computer: there is no account, no cloud and no analytics. The only
+time Sylva goes online is when you press **Download** for a speech model.
 
----
+Version 0.2.0. It is built to run on computers with **4 GB of RAM**.
 
-## ✨ Features
+## What it does
 
-- **🎤 Offline Recording:** Capture audio from your microphone without internet
-- **🤖 AI Transcription:** Fast-whisper ASR (multiple model sizes: base/small/medium/large)
-- **🗣️ Filler Detection:** Automatically detect and annotate "um", "uh", "like", etc.
-- **✏️ Rephrase:** LLM-powered rephrase/polish for cleaner transcripts
-- **🔍 Full-Text Search:** FTS5 search across all recordings with snippets
-- **📊 Statistics:** Daily activity, word frequency, language distribution
-- **🏷️ Tagging:** Organize recordings with custom tags
-- **💾 Backup:** Database + audio backup with manifest tracking
-- **⚙️ Settings:** Model selection, device config, feature toggles
-- **🌍 Multilingual:** English, Hindi, Hinglish code-switched support
+- **Record or import.** Record from the microphone (press `Space`), or import a file: `.wav` always, and `.mp3 .m4a
+  .mp4 .aac .flac .ogg .oga .opus .webm .wma .aiff .aif` through PyAV, which the installer includes.
+- **Three versions of every transcript.** *Raw* is what the speech model heard, with filler words and stammers
+  marked. *Clean* has them taken out. *Rephrased* is tidied into sentences and paragraphs, and rewritten by a small
+  language model only if you choose one.
+- **Hindi, English and Hinglish.** The language is detected at the first clear speech and kept for the rest of a long
+  recording. Filler words are known in English, in romanised Hindi (*matlab*, *yaani*, *haan haan*) and in
+  Devanagari. Whisper has no Hinglish mode, so there is an experimental preset for writing Hindi in English letters.
+- **Search everything you said.** Full-text search over all three versions, with highlighted snippets, filters for
+  version, tag and date, and Hindi words indexed whole.
+- **Listen along.** Click a line in the transcript to play the recording from that moment.
+- **Statistics.** Recordings and minutes per day, most-used words, filler words, languages and how much disk space
+  Sylva uses.
+- **Tags and backups.** Tag recordings. Back up the database, or the database and the audio, and restore later
+  (restoring first makes a safety backup of what you have now).
 
----
+## Install
 
-## 📋 Phase Status
+Installers (`.deb`, `.AppImage`, `.msi`/`.exe`, `.dmg`) are built by the release workflow in
+[`.github/workflows/release.yml`](.github/workflows/release.yml) and by `python scripts/build.py app`; see
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The installer is large (about 145 MB to download, about 415 MB installed)
+because it carries its own Python, FFmpeg and the speech-recognition runtime, so nothing else has to be installed.
+It needs `libportaudio2` on Linux for the microphone (the `.deb` asks for it).
 
-| Phase | Component | Status | Notes |
-|-------|-----------|--------|-------|
-| 1 | Recording, preprocessing, storage | ✅ Complete | Audio capture, resampling, basic DB schema |
-| 2 | VAD, chunking, ASR, fillers/stammers | ✅ Complete | Whisper, Silero VAD, lexicon-based detection |
-| 3 | Transcript tiers, LLM rephrase, UI pages | ✅ Complete | 3-tier storage, 6 UI pages, audio sync |
-| 4 | FTS5 search, statistics, backup, tags, settings | ✅ Complete | Full-text search, aggregates, DB backup, tag system |
-| 5 | Packaging, hardening, testing, performance | 🚧 In-Progress | PyInstaller, error handling, 50+ tests, profiling |
+Installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper will warn the first time.
 
----
+## Run from source
 
-## 🚀 Quick Start
-
-### Linux (Recommended)
-
-1. **Download** latest release from [GitHub Releases](https://github.com/yourusername/Sylva/releases)
-   ```bash
-   wget https://github.com/yourusername/Sylva/releases/download/v0.1.0/sylva-linux-x64.AppImage
-   chmod +x sylva-linux-x64.AppImage
-   ```
-
-2. **Run** (first time downloads models automatically, ~2-3 GB)
-   ```bash
-   ./sylva-linux-x64.AppImage
-   ```
-
-3. **Start recording!** Models download on first use (5-10 minutes)
-
-### From Source (Development)
+You need Python 3.11 or newer and a recent stable Rust. Linux also needs the Tauri system packages and PortAudio (see
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
 ```bash
-# Clone and setup
-git clone https://github.com/yourusername/Sylva.git
+git clone https://github.com/SaurabhEffect/Sylva.git
 cd Sylva
 
-# Python engine
-cd engine
-python3.11 -m venv venv
-source venv/bin/activate
-pip install -e .
+python -m venv .venv                       # Windows: py -m venv .venv
+source .venv/bin/activate                  # Windows: .venv\Scripts\activate
+pip install -e "engine[asr,audio]"
 
-# Frontend + run
-cd ..
-npm install
-cargo tauri dev
+cargo install tauri-cli --version "^2" --locked     # once
+cd src-tauri && cargo tauri dev
 ```
 
----
+The app finds the Python in `<repo>/.venv` by itself (set `SYLVA_PYTHON` to use another one).
 
-## 💻 System Requirements
-
-### Minimum
-- **OS:** Linux (Mint 22+), Windows 10/11, macOS 11+
-- **RAM:** 4GB (8GB recommended)
-- **Disk:** 10GB free (for models + recordings)
-- **Audio:** Working microphone
-- **Internet:** Only for first model download
-
-### Recommended
-- **CPU:** 4+ cores
-- **RAM:** 8GB+
-- **GPU:** CUDA/Metal (3-4x speedup)
-- **SSD:** 20GB+ free
-
-### 4GB RAM Systems (Low-Memory Optimization)
-
-If you have exactly 4GB RAM or less, enable **Memory Saver Mode** in Settings for optimal performance:
-
-```
-Settings → Advanced → Memory Saver Mode (toggle ON)
-```
-
-This automatically:
-- ✅ Downgrades to base model (300MB vs 400MB+ for small)
-- ✅ Disables LLM rephrase (saves 800MB for Llama model)
-- ✅ Enables audio chunking (5-min chunks, streaming)
-- ✅ Deletes raw audio after processing (saves 100-500MB)
-- ✅ Optimizes database caching (15MB savings)
-
-**Performance on 4GB:**
-- Peak memory: **300-400MB** (comfortable on 4GB)
-- Recording time: Up to **45 minutes** (comfortable)
-- Processing speed: **8x realtime** (acceptable)
-- Quality: **Good** (base model sufficient for most use cases)
-
-**See [4GB_OPTIMIZATION.md](4GB_OPTIMIZATION.md) for detailed guide**
-
----
-
-## 📖 Usage Guide
-
-### 1. Recording Page
-- Select Whisper model (base/small/medium/large)
-- Choose audio device
-- Press **R** to start/stop recording
-- Auto-processes when complete
-
-### 2. History Page
-- Browse all recordings
-- Click to view full transcript
-- Add tags, delete, or re-process
-
-### 3. Viewer Page
-- 3 transcript tiers: raw (direct ASR) → clean (fillers removed) → rephrased (LLM polish)
-- Audio playback with word-level sync
-- Click words to jump in audio
-
-### 4. Search Page
-- Full-text search with filters:
-  - **Tier:** raw/clean/rephrased
-  - **Date Range:** from/to
-  - **Tag:** by custom tags
-- Results show 45-char snippets with highlighting
-
-### 5. Statistics Page
-- Total duration, recording count
-- 30-day activity chart
-- Top words (stop-words filtered)
-- Language distribution
-- Filler frequency
-
-### 6. Settings Page
-- Model size (speed vs accuracy tradeoff)
-- Device selection
-- Feature toggles (fillers, stammers, rephrase, denoising)
-- Retention policies (keep raw/processed audio)
-- Backup/restore
-
----
-
-## ⌨️ Keyboard Shortcuts
-
-| Key | Action |
-|-----|--------|
-| `R` | Start/stop recording |
-| `S` | Jump to Search |
-| `H` | Jump to History |
-| `T` | Jump to Statistics |
-| `↑/↓` | Navigate results |
-| `Enter` | Select/start |
-| `Esc` | Cancel/close |
-
----
-
-## 🐛 Troubleshooting
-
-| Problem | Solution |
-|---------|----------|
-| Microphone not detected | Check permissions (Settings → Security → Microphone), run `arecord -l` (Linux) |
-| Models won't download | Check internet, manually download from Hugging Face |
-| Slow transcription | Use smaller model (Settings → Model Size → base) |
-| Out of memory | **Enable Memory Saver Mode** (Settings → Advanced → toggle ON) |
-| Frequent crashes on 4GB RAM | See [4GB_OPTIMIZATION.md](4GB_OPTIMIZATION.md) for detailed guide |
-| WebView2 error (Windows) | Install [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/download) |
-| Database corrupted | Delete ~/.sylva/sylva.db or restore from backup (Settings → Restore) |
-
----
-
-## 📁 Configuration
-
-### Locations
-- **Linux/macOS:** `~/.sylva/`
-- **Windows:** `%APPDATA%\Sylva\`
-
-### Directory Structure
-```
-~/.sylva/
-├── sylva.db               # Main database
-├── models/                # Cached model files
-├── audio/raw/             # Original recordings
-├── audio/processed/       # Resampled 16kHz mono
-└── backups/               # Database/audio backups
-```
-
-### Settings
-All settings persist in SQLite database (viewable in Settings page):
-- `model_size`: base/small/medium/large
-- `device`: cpu/cuda/mps
-- `compute_type`: int8 (default)/float16/float32
-- `language`: en/hi/auto
-- Feature toggles: filler_detection, stammer_detection, rephrase_enabled, denoising
-- Retention: keep_raw_audio, keep_processed_audio
-
----
-
-## 📊 Performance
-
-### Typical Performance (i7 4-core, 8GB RAM, base model)
-- **5 min recording:** ~40 sec total (8x realtime)
-- **30 min recording:** ~4 min total (8x realtime)
-- **1 hour recording:** ~8 min total (8x realtime, small model)
-- **Memory peak:** 300-500MB
-
-### Model Comparison
-| Model | Accuracy | Speed | Memory |
-|-------|----------|-------|--------|
-| base | Good | 8x realtime | 300MB |
-| small | Very good | 12x realtime | 400MB |
-| medium | Excellent | 20x realtime | 600MB |
-| large | Best | 30x realtime | 800MB |
-
-*(With GPU: ~3-4x faster)*
-
----
-
-## ⚠️ Known Limitations
-
-1. **Single Recording:** One recording at a time (by design)
-2. **Offline Only:** No cloud sync
-3. **Languages:** English, Hindi, Hinglish only
-4. **Audio Formats:** WAV, MP3, M4A (via ffmpeg)
-5. **No Realtime:** Records then processes (not streaming)
-6. **No Voice Commands:** Transcription-only, no TTS
-
----
-
-## 🏗️ Project Structure
-
-
-## 🏗️ Project Structure
-
-```
-Sylva/
-├── engine/                      # Python ML engine
-│   ├── engine/
-│   │   ├── __main__.py          # Entry point
-│   │   ├── ipc_server.py        # IPC dispatcher
-│   │   ├── ipc_server_hardened.py  # Phase 5 hardened version
-│   │   ├── config.py            # Settings persistence
-│   │   ├── models.py            # Model registry and download
-│   │   ├── errors.py            # Error handling
-│   │   ├── profiling.py         # Performance benchmarking
-│   │   ├── audio/               # Recording, preprocessing, VAD
-│   │   ├── asr/                 # Whisper transcription
-│   │   ├── analysis/            # Filler, stammer detection
-│   │   ├── rephrase/            # LLM text rewriting
-│   │   ├── pipeline/            # Job orchestration
-│   │   └── storage/             # SQLite, FTS5, backup
-│   ├── tests/
-│   │   └── test_comprehensive.py  # 50+ unit/integration tests
-│   ├── sylva_sidecar.spec       # PyInstaller bundling spec
-│   └── pyproject.toml
-├── src-tauri/                   # Rust desktop shell
-│   ├── src/main.rs              # Tauri app, Python sidecar IPC
-│   ├── tauri.conf.json          # App config
-│   └── Cargo.toml
-├── src-ui/                      # Frontend
-│   ├── index.html               # Shell and routing
-│   ├── app.js                   # All page rendering
-│   ├── style.css                # Styling
-│   └── [pages]/                 # Recording, History, Search, etc.
-├── scripts/
-│   └── build.py                 # Build and packaging script
-├── tests/
-│   └── test_comprehensive.py    # Full test suite
-├── data/                        # Runtime data (git-ignored)
-├── .github/workflows/           # CI/CD
-├── RELEASE_CHECKLIST.md         # Phase 5 release gate
-├── Sylva-planning.md            # Full roadmap
-└── README.md                    # This file
-```
-
----
-
-## 🔧 Development
-
-### Architecture
-
-```
-Frontend (Tauri WebView)
-    ↓ invoke("engine_command", {...})
-    ↑ returns {...}
-    
-↓ IPC (stdin/stdout JSON-RPC)
-
-Backend (Python)
-  ├─ ipc_server.py (dispatcher)
-  ├─ Audio: capture, VAD, preprocessing
-  ├─ ASR: faster-whisper transcription
-  ├─ Analysis: fillers, stammers, metadata
-  ├─ Rephrase: LLM text polishing
-  └─ Storage: SQLite, FTS5, backups
-```
-
-### Running Tests
+The engine also runs without the window, which is handy for scripts and tests:
 
 ```bash
-cd engine
-python -m pytest tests/test_comprehensive.py -v
+python -m engine --self-check      # which optional parts work on this computer
+python -m engine                   # speaks the JSON protocol in docs/PROTOCOL.md on stdin/stdout
 ```
 
-**Test Coverage:**
-- Phase 1-4 regression (database, search, statistics, backup)
-- Edge cases (corrupted audio, disk full, missing microphone)
-- Multilingual (English, Hindi, Hinglish)
-- Performance benchmarks
-- IPC protocol validation
+## First run
 
-### Performance Profiling
+1. Open **Settings → Models** and press **Download** next to a speech model. Nothing is ever downloaded without that
+   click. If you record first, Sylva saves the recording and asks you to download a model.
+2. Press **Record** (or `Space`), speak, and press it again. Sylva transcribes in the background; the History page
+   shows progress.
+3. Open the recording to read the three versions, play the audio and add tags.
+
+| Model | Download | RAM it needs (estimate) | Good for |
+|---|---|---|---|
+| `tiny` | 75 MB | about 0.4 GB | very old computers; low accuracy, weak at Hindi |
+| `base` | 145 MB | about 0.6 GB | clear English on a 2–3 GB computer |
+| `small` | 485 MB | about 1.1 GB | the best trade-off, and the smallest size that handles Hindi reasonably |
+| `medium` | 1.5 GB | about 2.4 GB | more accurate, for 8 GB computers |
+| `large-v3` | 3.1 GB | about 4 GB | most accurate, for computers with plenty of RAM and a fast CPU |
+
+On a computer with about 6 GB of RAM or less, Sylva starts in **memory-saver mode** and picks a model that fits
+(`tiny` up to 2.6 GB of RAM, `base` up to 3.4 GB, otherwise `small`). You can change both in Settings.
+
+## Keyboard
+
+| Key | Where | Does |
+|---|---|---|
+| `Space` | Record page | start or stop recording (when nothing else has focus) |
+| `/` | anywhere | go to search and focus the search box |
+| `←` `→` | transcript tabs | switch between Raw, Clean and Rephrased |
+| `Esc` | dialogs | close |
+
+## Low memory
+
+Sylva is designed so that a long recording does not need more memory than a short one: audio is read from disk in
+small pieces, silence is skipped, speech is transcribed in windows of 4 minutes (10 minutes outside memory-saver
+mode), and the models are loaded only when a job needs them and freed after two minutes of idleness. The engine
+itself uses about 50 MB while idle. How this works, what the numbers mean and how to measure them on your computer is
+in [docs/LOW_RAM.md](docs/LOW_RAM.md).
+
+## Your data
+
+Everything lives in one folder: `%APPDATA%\Sylva` on Windows, `~/.sylva` elsewhere (or the folder named by
+`SYLVA_DATA_ROOT`).
+
+```
+audio/raw/         the original recordings and imports
+audio/processed/   16 kHz mono copies used for transcribing and playback
+db/app.db          transcripts, tags and settings (SQLite)
+backups/           backups made from Settings
+models/            speech and language models you downloaded
+logs/engine.log    the engine's log (rotates at 1 MB)
+```
+
+To move to another computer, copy that folder. To remove Sylva completely, uninstall it and delete that folder.
+Privacy and security details are in [SECURITY.md](SECURITY.md).
+
+## Build and test
 
 ```bash
-cd engine
-python -m engine.profiling --test-size 30 --model-size base --output profile.json
+python run_tests.py              # everything (browser tests need: pip install -e "engine[ui]" && python -m playwright install chromium)
+python run_tests.py --quick      # skip the slow tests and the browser tests
+python scripts/build.py check    # start the engine and ask it a few questions
+python scripts/build.py app      # build the installer for this operating system
 ```
 
-Generates JSON report with timing/memory per pipeline stage.
+The tests need no speech model and no internet: they run the real engine with a stand-in speech model, and the
+front end in a real headless Chromium against the real engine. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-### Building Release
+## Layout
 
-```bash
-# Python sidecar (with PyInstaller)
-python scripts/build.py --bundle-sidecar --download-models all
-
-# Tauri release binary (Linux)
-cd src-tauri
-cargo build --release
-# Output: src-tauri/target/release/sylva
+```
+engine/       Python engine: recording, audio, speech recognition, analysis, storage, search, protocol server
+src-tauri/    Rust desktop shell (Tauri 2): window, engine process, installer settings
+src-ui/       the window's pages: plain JavaScript and CSS, no build step, no dependencies
+tests/        engine, front-end and build-script tests; tests/ui drives the pages in Chromium
+scripts/      build.py (engine bundle, installer, checks) and make_icons.py
+docs/         PROTOCOL.md, ARCHITECTURE.md, LOW_RAM.md, DEPLOYMENT.md, DEVELOPMENT.md
 ```
 
----
+## Troubleshooting
 
-## 🔐 Privacy & Security
+| What you see | What to do |
+|---|---|
+| "The engine is not running" banner | Press **Restart engine**. If it keeps failing, the banner shows the engine's last messages; they are also in `logs/engine.log`. |
+| "Download a speech model" card | Settings → Models → Download. This is the only step that needs the internet. |
+| Record button says there is no microphone | Check the system's microphone permission for Sylva. On Linux install `libportaudio2`. You can still import files. |
+| A long file takes a long time | Normal on a slow CPU: the speech model runs on the CPU. Pick a smaller model, or leave memory-saver mode on. |
+| Out of memory while transcribing | Choose a smaller model in Settings, turn on memory-saver mode and close other programs. Sylva also switches to a smaller installed model by itself when free memory is low. |
+| Hindi comes out in English letters (or the other way round) | Set the language to Hindi in Settings and edit the vocabulary hint; the hint decides the script. |
+| Importing a `.m4a` or `.mp3` fails with "PyAV" | Running from source without the `asr` extra: `pip install -e "engine[asr]"`. |
 
-✅ **100% Offline:** All data stays on your machine  
-✅ **No Telemetry:** No tracking or crash reporting  
-✅ **Open Source:** Code is auditable  
-✅ **SQL Injection Protection:** Prepared statements  
-✅ **XSS Protection:** Sanitized inputs  
+## More documentation
 
----
-
-## 📚 Documentation
-
-- **[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)** — Phase 5 production readiness gates
-- **[Sylva-planning.md](Sylva-planning.md)** — Full project roadmap (Phases 1-7)
-- **[CODE_STRUCTURE.md](CODE_STRUCTURE.md)** — Architecture deep-dive (planned)
-- **[PERFORMANCE.md](PERFORMANCE.md)** — Benchmark results (planned)
-
----
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-1. Fork repository
-2. Create feature branch
-3. Add tests for new code
-4. Run `pytest` and `cargo clippy`
-5. Update README/docs
-6. Submit PR
-
----
-
-## 📄 License
-
-[License Type Here — typically MIT or Apache 2.0]
-
----
-
-## 🙏 Acknowledgments
-
-Built with:
-- [Tauri 2](https://tauri.app/) — Desktop framework
-- [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) — ASR
-- [Silero VAD](https://github.com/snakers4/silero-vad) — Voice detection
-- [Llama.cpp](https://github.com/ggerganov/llama.cpp) — LLM inference
-- [SQLite FTS5](https://www.sqlite.org/fts5.html) — Full-text search
-
----
-
-## 📞 Support
-
-- **Issues:** [GitHub Issues](https://github.com/yourusername/Sylva/issues)
-- **Discussions:** [GitHub Discussions](https://github.com/yourusername/Sylva/discussions)
-- **Email:** contact@example.com
-
----
-
-## 📅 Changelog
-
-### v0.1.0 (2024-01-XX) — Production Release
-- ✨ Phase 5: Production hardening
-  - PyInstaller bundling for Python sidecar
-  - Comprehensive error handling with graceful degradation
-  - 50+ comprehensive test suite
-  - Performance profiling tools
-  - Structured error codes
-  - Updated documentation
-- ✅ Phases 1-4: Core features (recording, ASR, search, backup)
-- 🎉 First stable release
-
-### Planned Releases
-- v0.2.0: GPU acceleration (CUDA/Metal)
-- v0.3.0: Realtime transcription (streaming)
-- v0.4.0: Translation, export formats
-- v1.0.0: Stable long-term support
-
----
-
-**Made with ❤️ for privacy-conscious speech-to-text.**
-- Filler and stammer detection is heuristic and can produce false positives or miss disfluencies that Whisper smooths out.
-- The settings, search, statistics, and rephrasing surfaces are present, but some controls still need deeper backend configuration and production hardening.
-- Tauri audio playback and the Python engine are designed for a development checkout; release packaging and clean-machine installation still need dedicated work.
-
-## Development Notes
-
-During development, the project was first tested on Windows. Mid-project, Windows WebView issues caused substantial debugging and setup time, so development moved to Linux Mint. The Linux Mint setup was comparatively simpler for the Tauri/WebKit stack and Python audio tooling, which made it the current development platform.
-
-## Linux setup
-
-Install the native dependencies on Debian, Ubuntu, or Linux Mint:
-
-```bash
-sudo apt update
-sudo apt install python3 python3-venv python3-dev build-essential \
-	libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
-	librsvg2-dev patchelf
-```
-
-Create the project environment and install the engine test, audio, and ASR dependencies:
-
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e "engine[audio,asr,test]"
-```
-
-The desktop shell starts its own Python engine from `.venv/bin/python`. Do not start a second IPC server when running the Tauri app.
-
-## Run engine tests
-
-```bash
-. .venv/bin/activate
-python -m pytest -q
-```
-
-## Run the IPC server
-
-```bash
-. .venv/bin/activate
-PYTHONPATH=engine python -m engine.ipc_server
-```
-
-Send `{"command":"ping"}` followed by Enter to receive `{"ok":true,"result":"pong"}`.
-
-Install microphone and ASR support when ready:
-
-```bash
-python -m pip install -e "engine[audio,asr]"
-```
-
-For optional VAD and local LLM support:
-
-```bash
-python -m pip install "torchaudio<2.9" silero-vad llama-cpp-python
-```
-
-If you prefer the modern torchaudio path, install `torchcodec` as well instead of pinning.
-
-Build the desktop shell with the installed Rust toolchain:
-
-```bash
-cargo check --manifest-path src-tauri/Cargo.toml
-```
-
-## Run the desktop app
-
-From the repository root, launch the Tauri shell with:
-
-```bash
-. .venv/bin/activate
-cargo run --manifest-path src-tauri/Cargo.toml
-```
-
-The app stores raw recordings in `data/audio/raw/`, processed audio in `data/audio/processed/`, and metadata/transcripts in `data/db/app.db`. The current importer accepts 16-bit PCM WAV files.
-
-## Project status
-
-Sylva is an offline-first prototype. Development runs from the repository checkout; release packaging with a bundled Python engine is not configured yet.
-
-## Contributing
-
-1. Create a Python 3.11+ virtual environment with the Linux dependencies above.
-2. Install the engine with `python -m pip install -e "engine[audio,asr,test]"`.
-3. Run `python -m pytest -q` before submitting changes.
-4. Run `cargo check --manifest-path src-tauri/Cargo.toml` for Tauri changes.
-
-Keep changes focused, preserve the offline-first behavior, and add a regression test for engine behavior changes. Do not commit recordings, model weights, database files, or other private runtime data.
-
-The `.github/` directory contains GitHub-specific automation. Its CI workflow runs Python tests and checks that the Tauri shell compiles on every push and pull request.
+- [docs/LOW_RAM.md](docs/LOW_RAM.md) – how Sylva fits in 4 GB, what is estimated and what is measured
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – the three layers and what happens to a recording
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) – the engine's command protocol
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) – building and publishing installers
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) – setting up, tests, code style, continuous integration
+- [SECURITY.md](SECURITY.md) – privacy promises, threat model, reporting a problem
+- [CHANGELOG.md](CHANGELOG.md)

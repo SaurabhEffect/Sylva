@@ -24,9 +24,7 @@ MANIFEST_PREFIX = "manifest_"
 DEFAULT_KEEP = 10
 
 _LABEL_RE = re.compile(r"[^A-Za-z0-9_-]+")
-_STAMP_RE = re.compile(
-    r"^(?:sylva_backup|manifest)_(\d{8}T\d{6}Z)(?:_(.*))?\.(?:db|json)$"
-)
+_STAMP_RE = re.compile(r"^(?:sylva_backup|manifest)_(\d{8}T\d{6}Z)(?:_(.*))?\.(?:db|json)$")
 
 
 def resolve_audio_path(stored: str | None, data_root: Path | str) -> Path | None:
@@ -98,9 +96,7 @@ def _unique(path: Path) -> Path:
         candidate = path.with_name(f"{path.stem}-{index}{path.suffix}")
         if not candidate.exists():
             return candidate
-    raise SylvaError(
-        SylvaErrorCode.BACKUP_FAILED, "Too many backups with the same name"
-    )
+    raise SylvaError(SylvaErrorCode.BACKUP_FAILED, "Too many backups with the same name")
 
 
 def backup_database(
@@ -123,9 +119,7 @@ def backup_database(
         folder = backup_path.parent
     else:
         backup_dir.mkdir(parents=True, exist_ok=True)
-        backup_path = _unique(
-            backup_dir / f"{BACKUP_PREFIX}{_timestamp()}{_safe_label(label)}.db"
-        )
+        backup_path = _unique(backup_dir / f"{BACKUP_PREFIX}{_timestamp()}{_safe_label(label)}.db")
         folder = backup_dir
 
     temporary = backup_path.with_name(backup_path.name + ".partial")
@@ -198,9 +192,7 @@ def backup_full(
         )
 
     db_path = backup_database(connection, backup_dir, label=label, lock=lock)
-    stamp_label = db_path.name[
-        len(BACKUP_PREFIX) : -len(".db")
-    ]  # "<timestamp>[_label][-n]"
+    stamp_label = db_path.name[len(BACKUP_PREFIX) : -len(".db")]  # "<timestamp>[_label][-n]"
 
     copied = 0
     for file, target in plan:
@@ -251,9 +243,7 @@ def prune_backups(backup_dir: Path, *, keep: int = DEFAULT_KEEP) -> int:
         match = _STAMP_RE.match(old.name)
         old.unlink(missing_ok=True)
         if match:
-            manifest = (
-                backup_dir / f"{MANIFEST_PREFIX}{old.name[len(BACKUP_PREFIX):-3]}.json"
-            )
+            manifest = backup_dir / f"{MANIFEST_PREFIX}{old.name[len(BACKUP_PREFIX):-3]}.json"
             manifest.unlink(missing_ok=True)
         removed += 1
     return removed
@@ -289,9 +279,7 @@ def list_backups(backup_dir: Path) -> list[dict]:
             kind="full",
             manifest_path=str(manifest_path),
             created_at=data.get("created_at", entry["created_at"]),
-            audio_files_copied=data.get(
-                "audio_files_total", data.get("audio_files_copied", 0)
-            ),
+            audio_files_copied=data.get("audio_files_total", data.get("audio_files_copied", 0)),
             audio_dir=data.get("audio_dir"),
             include_raw=data.get("include_raw"),
             include_processed=data.get("include_processed"),
@@ -305,11 +293,7 @@ def find_backup(backup_dir: Path, name_or_path: str) -> Path:
     candidate = Path(name_or_path)
     if not candidate.is_absolute():
         candidate = backup_dir / candidate.name
-    if (
-        candidate.suffix != ".db"
-        or not candidate.is_file()
-        or not is_inside(candidate, backup_dir)
-    ):
+    if candidate.suffix != ".db" or not candidate.is_file() or not is_inside(candidate, backup_dir):
         raise SylvaError(
             SylvaErrorCode.NOT_FOUND,
             f"Backup not found: {Path(name_or_path).name}",
@@ -323,38 +307,21 @@ def validate_backup(path: Path) -> dict:
     try:
         source = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error as error:
-        raise SylvaError(
-            SylvaErrorCode.BACKUP_FAILED, f"Cannot open the backup: {error}"
-        ) from error
+        raise SylvaError(SylvaErrorCode.BACKUP_FAILED, f"Cannot open the backup: {error}") from error
     try:
-        tables = {
-            row[0]
-            for row in source.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
-        }
+        tables = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         missing = {"recordings", "transcripts", "settings"} - tables
         if missing:
             raise SylvaError(
                 SylvaErrorCode.BACKUP_FAILED,
-                "This file is not a Sylva backup (missing: "
-                + ", ".join(sorted(missing))
-                + ").",
+                "This file is not a Sylva backup (missing: " + ", ".join(sorted(missing)) + ").",
             )
         status = source.execute("PRAGMA quick_check").fetchone()[0]
         if status != "ok":
-            raise SylvaError(
-                SylvaErrorCode.BACKUP_FAILED, f"The backup is damaged: {status}"
-            )
-        return {
-            "recordings": source.execute("SELECT COUNT(*) FROM recordings").fetchone()[
-                0
-            ]
-        }
+            raise SylvaError(SylvaErrorCode.BACKUP_FAILED, f"The backup is damaged: {status}")
+        return {"recordings": source.execute("SELECT COUNT(*) FROM recordings").fetchone()[0]}
     except sqlite3.Error as error:
-        raise SylvaError(
-            SylvaErrorCode.BACKUP_FAILED, f"The backup is damaged: {error}"
-        ) from error
+        raise SylvaError(SylvaErrorCode.BACKUP_FAILED, f"The backup is damaged: {error}") from error
     finally:
         source.close()
 
@@ -397,9 +364,7 @@ def storage_stats(data_root: Path, backups_dir: Path | None = None) -> dict:
         for suffix in ("", "-wal", "-shm")
         if Path(str(db_path) + suffix).exists()
     )
-    backups_bytes = _dir_size(
-        Path(backups_dir) if backups_dir else data_root / "backups"
-    )
+    backups_bytes = _dir_size(Path(backups_dir) if backups_dir else data_root / "backups")
     models_bytes = _dir_size(data_root / "models")
     probe = data_root if data_root.exists() else data_root.parent
     try:

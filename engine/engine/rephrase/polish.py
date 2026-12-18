@@ -223,9 +223,7 @@ def polish_text(text: str) -> str:
     return text
 
 
-def paragraphs(
-    segments: Iterable[dict], gap_seconds: float = PARAGRAPH_GAP_S
-) -> list[dict]:
+def paragraphs(segments: Iterable[dict], gap_seconds: float = PARAGRAPH_GAP_S) -> list[dict]:
     """Group ``segments`` (``start``/``end`` in seconds, ``text``) into polished paragraph segments."""
     groups: list[list[dict]] = []
     size = 0
@@ -239,11 +237,7 @@ def paragraphs(
         if previous is not None:
             gap = item["start"] - previous["end"]
             ended = previous["text"][-1:] in ".!?।॥"
-            if (
-                gap >= gap_seconds
-                or size >= HARD_PARAGRAPH_CHARS
-                or (size >= SOFT_PARAGRAPH_CHARS and ended)
-            ):
+            if gap >= gap_seconds or size >= HARD_PARAGRAPH_CHARS or (size >= SOFT_PARAGRAPH_CHARS and ended):
                 new_paragraph = True
         if new_paragraph:
             groups.append([])
@@ -256,9 +250,7 @@ def paragraphs(
         text = polish_text(" ".join(part["text"] for part in group))
         if not text:
             continue
-        scores = [
-            part["confidence"] for part in group if part.get("confidence") is not None
-        ]
+        scores = [part["confidence"] for part in group if part.get("confidence") is not None]
         result.append(
             {
                 "start": group[0]["start"],

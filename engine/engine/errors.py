@@ -139,16 +139,14 @@ def translate_exception(
         ):
             return SylvaError(
                 SylvaErrorCode.PERMISSION_DENIED,
-                f"{prefix}permission denied"
-                + (f" for {error.filename}" if error.filename else ""),
+                f"{prefix}permission denied" + (f" for {error.filename}" if error.filename else ""),
                 {"path": str(error.filename) if error.filename else None},
                 error,
             )
         if isinstance(error, FileNotFoundError):
             return SylvaError(
                 SylvaErrorCode.NOT_FOUND,
-                f"{prefix}file not found"
-                + (f": {error.filename}" if error.filename else ""),
+                f"{prefix}file not found" + (f": {error.filename}" if error.filename else ""),
                 {"path": str(error.filename) if error.filename else None},
                 error,
             )
@@ -174,9 +172,7 @@ def translate_exception(
     )
 
 
-def _decorator(
-    code: SylvaErrorCode, context: str
-) -> Callable[[Callable[..., T]], Callable[..., T]]:
+def _decorator(code: SylvaErrorCode, context: str) -> Callable[[Callable[..., T]], Callable[..., T]]:
     def decorate(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> T:
@@ -185,12 +181,8 @@ def _decorator(
             except SylvaError:
                 raise
             except Exception as error:  # noqa: BLE001 - translated, never swallowed
-                logger.exception(
-                    "%s error in %s", context, getattr(func, "__name__", func)
-                )
-                raise translate_exception(
-                    error, default=code, context=context
-                ) from error
+                logger.exception("%s error in %s", context, getattr(func, "__name__", func))
+                raise translate_exception(error, default=code, context=context) from error
 
         return wrapper
 
@@ -261,9 +253,7 @@ def safe_microphone_init() -> bool:
         import sounddevice as sd
 
         return any(device["max_input_channels"] > 0 for device in sd.query_devices())
-    except (
-        Exception
-    ) as error:  # noqa: BLE001 - ImportError, OSError (no PortAudio), PortAudioError
+    except Exception as error:  # noqa: BLE001 - ImportError, OSError (no PortAudio), PortAudioError
         logger.info("Microphone unavailable: %s", error)
         return False
 

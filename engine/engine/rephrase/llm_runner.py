@@ -111,9 +111,7 @@ class LocalRephraser:
 
     @property
     def model_label(self) -> str:
-        return (
-            f"llama.cpp:{Path(self.model_path).name}" if self.model_path else "polish"
-        )
+        return f"llama.cpp:{Path(self.model_path).name}" if self.model_path else "polish"
 
     def _load(self):
         if self._llm is not None and self._loaded_path == self.model_path:
@@ -161,9 +159,7 @@ class LocalRephraser:
 
     def _rewrite(self, text: str) -> str | None:
         llm = self._load()
-        estimate = (
-            int(len(text) / 2.0) + 48
-        )  # tokens: conservative (Devanagari is token-hungry)
+        estimate = int(len(text) / 2.0) + 48  # tokens: conservative (Devanagari is token-hungry)
         reply = llm.create_chat_completion(
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -188,9 +184,7 @@ class LocalRephraser:
         """Paragraph segments (``start``, ``end``, ``text``, ``confidence``) for the rephrased tier."""
         self.last_warnings = []
         try:
-            return self._rephrase_segments(
-                segments, cancelled=cancelled, progress=progress
-            )
+            return self._rephrase_segments(segments, cancelled=cancelled, progress=progress)
         finally:
             if not self.keep_loaded:
                 self.unload()
@@ -229,9 +223,7 @@ class LocalRephraser:
             raise
         except Exception as error:
             logger.warning("Language-model rephrase stopped early: %s", error)
-            self.last_warnings.append(
-                f"The language model failed ({error}); the rest uses rule-based polish."
-            )
+            self.last_warnings.append(f"The language model failed ({error}); the rest uses rule-based polish.")
         if rejected:
             self.last_warnings.append(
                 f"{rejected} rewrite(s) by the language model looked unreliable and were replaced by the polished original."
@@ -246,11 +238,7 @@ class LocalRephraser:
             for part in re.split(r"\n\s*\n", text):
                 if part.strip():
                     self.last_warnings = []
-                    merged.extend(
-                        self._rephrase_segments(
-                            [{"start": 0.0, "end": 0.0, "text": part}]
-                        )
-                    )
+                    merged.extend(self._rephrase_segments([{"start": 0.0, "end": 0.0, "text": part}]))
                     warnings.extend(self.last_warnings)
         finally:
             self.last_warnings = warnings

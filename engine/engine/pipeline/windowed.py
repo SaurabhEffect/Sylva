@@ -25,14 +25,10 @@ class ChunkFileAdapter:
         self.asr = asr
         self.tmp_dir = tmp_dir
 
-    def transcribe_array(
-        self, audio, language=None, initial_prompt=None, *, offset=0.0, cancelled=None
-    ) -> dict:
+    def transcribe_array(self, audio, language=None, initial_prompt=None, *, offset=0.0, cancelled=None) -> dict:
         import numpy as np
 
-        with tempfile.TemporaryDirectory(
-            prefix="sylva-chunk-", dir=self.tmp_dir
-        ) as folder:
+        with tempfile.TemporaryDirectory(prefix="sylva-chunk-", dir=self.tmp_dir) as folder:
             chunk = Path(folder) / "chunk.wav"
             write_wav(chunk, np.clip(audio * 32768.0, -32768, 32767).astype("<i2"))
             result = self.asr.transcribe_chunk(chunk, language)
@@ -52,10 +48,7 @@ class ChunkFileAdapter:
 
     @property
     def model_label(self) -> str:
-        return str(
-            getattr(self.asr, "model_path", None)
-            or getattr(self.asr, "model_size", "unknown")
-        )
+        return str(getattr(self.asr, "model_path", None) or getattr(self.asr, "model_size", "unknown"))
 
 
 def transcribe_wav(
@@ -79,9 +72,7 @@ def transcribe_wav(
     if speech is None:
         speech = detect_speech(wav_path, cancelled=cancelled)
     regions = speech["regions"]
-    model = getattr(asr, "model_label", None) or str(
-        getattr(asr, "model_size", "unknown")
-    )
+    model = getattr(asr, "model_label", None) or str(getattr(asr, "model_size", "unknown"))
     if not regions:
         return {
             "text": "",
@@ -91,9 +82,7 @@ def transcribe_wav(
             "silent": True,
         }
 
-    windows = plan_windows(
-        regions, float(window_seconds), speech["energies"], speech["frame_seconds"]
-    )
+    windows = plan_windows(regions, float(window_seconds), speech["energies"], speech["frame_seconds"])
     total = sum(end - start for start, end in windows) or 1.0
     done = 0.0
     segments: list[dict] = []
@@ -106,29 +95,17 @@ def transcribe_wav(
         if progress:
             progress(done / total, f"Transcribing {index + 1} of {len(windows)}")
         audio = read_window(wav_path, start, end)
-        prompt = (
-            " ".join(part for part in (initial_prompt, previous_tail) if part).strip()
-            or None
-        )
-        result = asr.transcribe_array(
-            audio, language_used, prompt, offset=start, cancelled=cancelled
-        )
+        prompt = " ".join(part for part in (initial_prompt, previous_tail) if part).strip() or None
+        result = asr.transcribe_array(audio, language_used, prompt, offset=start, cancelled=cancelled)
         del audio
         if detected is None and result.get("language"):
             detected = result["language"]
-            if (
-                language_used is None
-                and (result.get("language_probability") or 0) >= LANGUAGE_CONFIDENCE
-            ):
-                language_used = (
-                    detected  # lock the language so later windows skip detection
-                )
+            if language_used is None and (result.get("language_probability") or 0) >= LANGUAGE_CONFIDENCE:
+                language_used = detected  # lock the language so later windows skip detection
         new_segments = result.get("segments", [])
         segments.extend(new_segments)
         if new_segments:
-            previous_tail = " ".join(item["text"] for item in new_segments)[
-                -CONTEXT_CHARS:
-            ]
+            previous_tail = " ".join(item["text"] for item in new_segments)[-CONTEXT_CHARS:]
         done += end - start
         if trim_memory and len(windows) > 1:
             release_memory()

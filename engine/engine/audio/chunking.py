@@ -9,9 +9,7 @@ CUT_SEARCH_FRACTION = 0.25
 MIN_WINDOW_S = 5.0
 
 
-def _quietest_cut(
-    energies: np.ndarray, frame_seconds: float, low_s: float, high_s: float
-) -> float:
+def _quietest_cut(energies: np.ndarray, frame_seconds: float, low_s: float, high_s: float) -> float:
     """Time (seconds) of the lowest-energy frame in ``[low_s, high_s]``."""
     if energies.size == 0 or frame_seconds <= 0:
         return high_s
@@ -53,9 +51,7 @@ def plan_windows(
                 start + MIN_WINDOW_S,
                 min(start + window_seconds, group_end - MIN_WINDOW_S),
             )
-            low = max(
-                start + MIN_WINDOW_S, target - window_seconds * CUT_SEARCH_FRACTION
-            )
+            low = max(start + MIN_WINDOW_S, target - window_seconds * CUT_SEARCH_FRACTION)
             cut = _quietest_cut(energies, frame_seconds, low, target)
             cut = min(max(cut, start + MIN_WINDOW_S), target)
             windows.append((start, cut))

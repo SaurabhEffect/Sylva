@@ -101,19 +101,13 @@ def search_transcripts(
 def rebuild_fts_index(connection: sqlite3.Connection) -> int:
     """Rebuild the full-text index from the transcripts table; return the row count."""
     with connection:
-        connection.execute(
-            "INSERT INTO transcript_search(transcript_search) VALUES('rebuild')"
-        )
+        connection.execute("INSERT INTO transcript_search(transcript_search) VALUES('rebuild')")
     return connection.execute("SELECT COUNT(*) FROM transcripts").fetchone()[0]
 
 
 def _render_snippet(raw: str) -> str:
     """Escape ``raw`` and turn the \\x02 / \\x03 match markers into <mark> tags."""
-    return (
-        html.escape(raw, quote=False)
-        .replace("\x02", "<mark>")
-        .replace("\x03", "</mark>")
-    )
+    return html.escape(raw, quote=False).replace("\x02", "<mark>").replace("\x03", "</mark>")
 
 
 def _normalise_query(raw: str) -> str:
@@ -130,11 +124,7 @@ def _normalise_query(raw: str) -> str:
     last_is_plain = False
     for match in _QUERY_PART_RE.finditer(raw):
         if match.group(1) is not None:  # a closed "quoted phrase"
-            words = [
-                w[:MAX_TOKEN_CHARS]
-                for w in WORD_RE.findall(match.group(1))
-                if has_word_character(w)
-            ]
+            words = [w[:MAX_TOKEN_CHARS] for w in WORD_RE.findall(match.group(1)) if has_word_character(w)]
             if words:
                 parts.append('"' + " ".join(words) + '"')
                 last_is_plain = False
@@ -142,9 +132,7 @@ def _normalise_query(raw: str) -> str:
             word = match.group(2)
             if not has_word_character(word):
                 continue
-            parts.append(
-                f'"{word[:MAX_TOKEN_CHARS]}"' + ("*" if match.group(3) else "")
-            )
+            parts.append(f'"{word[:MAX_TOKEN_CHARS]}"' + ("*" if match.group(3) else ""))
             last_is_plain = not match.group(3)
         if len(parts) >= MAX_QUERY_PARTS:
             break

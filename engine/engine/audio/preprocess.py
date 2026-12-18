@@ -126,9 +126,7 @@ def prepare_audio(
         ):
             _copy_canonical(source, temporary, progress, cancelled)
         else:
-            _convert_with_av(
-                source, temporary, info.get("duration_seconds"), progress, cancelled
-            )
+            _convert_with_av(source, temporary, info.get("duration_seconds"), progress, cancelled)
         temporary.replace(destination)
     except BaseException:
         temporary.unlink(missing_ok=True)
@@ -162,9 +160,7 @@ def _copy_canonical(source: Path, destination: Path, progress, cancelled) -> Non
                     progress(min(0.99, done / total))
 
 
-def _convert_with_av(
-    source: Path, destination: Path, duration: float | None, progress, cancelled
-) -> None:
+def _convert_with_av(source: Path, destination: Path, duration: float | None, progress, cancelled) -> None:
     av = _require_av()
     try:
         container = av.open(str(source))
@@ -229,9 +225,7 @@ def _convert_with_av(
         )
 
 
-def preprocess_wav(
-    source: Path, destination: Path, target_rate: int = SAMPLE_RATE
-) -> dict:
+def preprocess_wav(source: Path, destination: Path, target_rate: int = SAMPLE_RATE) -> dict:
     """Convert ``source`` to 16 kHz mono 16-bit WAV at ``destination`` (``target_rate`` must be 16000)."""
     if target_rate != SAMPLE_RATE:
         raise ValueError(f"only {SAMPLE_RATE} Hz output is supported")
