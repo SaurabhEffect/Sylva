@@ -158,4 +158,3 @@ docs/         PROTOCOL.md, ARCHITECTURE.md, LOW_RAM.md, DEPLOYMENT.md, DEVELOPME
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) – building and publishing installers
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) – setting up, tests, code style, continuous integration
 - [SECURITY.md](SECURITY.md) – privacy promises, threat model, reporting a problem
-- [CHANGELOG.md](CHANGELOG.md)
