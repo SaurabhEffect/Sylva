@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
-"""Build Sylva: the engine as a self-contained folder (PyInstaller), then the desktop app (Tauri).
+"""Build Sylva's engine and desktop app.
 
-    python scripts/build.py engine            # dist/sylva-engine/, then start it and talk to it as a check
-    python scripts/build.py check             # only the check, on an engine that is already built
-    python scripts/build.py check --dev       # the same check on the engine from the source tree
-    python scripts/build.py app               # engine + `cargo tauri build` with the engine inside the installer
-    python scripts/build.py clean             # remove dist/ and build/
+    python scripts/build.py engine          # Build and check the engine
+    python scripts/build.py check           # Check an existing engine
+    python scripts/build.py check --dev     # Check the engine from source
+    python scripts/build.py app             # Build the app with its engine
+    python scripts/build.py clean           # Remove dist/ and build/
 
-Nothing here downloads a speech model. Models are fetched by the app, and only when the person presses Download.
-
-What you need first (docs/DEPLOYMENT.md has the full steps):
-    pip install -e "engine[asr,audio,build]"        for `engine`
-    cargo install tauri-cli --version "^2" --locked  for `app`
+Speech models download only when someone chooses Download in the app.
 """
 
 from __future__ import annotations
-
 import argparse
 import json
 import os
@@ -36,14 +31,11 @@ BUNDLE_DIR = DIST_DIR / "sylva-engine"
 EXE_NAME = "sylva-engine.exe" if os.name == "nt" else "sylva-engine"
 PROTOCOL = 2
 
-
 class BuildError(RuntimeError):
     """Something went wrong in a way the person running the script can fix; the message says how."""
 
-
 def log(message: str) -> None:
     print(f"==> {message}", flush=True)
-
 
 def run(command: list[str], **kwargs) -> None:
     printable = " ".join(f'"{part}"' if " " in part else part for part in command)
@@ -55,8 +47,6 @@ def run(command: list[str], **kwargs) -> None:
     except subprocess.CalledProcessError as error:
         raise BuildError(f"{command[0]} failed with exit code {error.returncode}.") from error
 
-
-# ── the check: start the engine the way the app does and talk to it ─────────────────────────────────
 class _Process:
     """An engine process with line-by-line reading that cannot hang the script."""
 
@@ -117,7 +107,6 @@ class _Process:
             self.process.kill()
         self.process.wait(timeout=10)
 
-
 def make_sample_flac(path: Path) -> bool:
     """Write one second of a tone as a FLAC file with the PyAV of the Python that runs this script (False: cannot)."""
     try:
@@ -140,11 +129,10 @@ def make_sample_flac(path: Path) -> bool:
                 output.mux(packet)
         finally:
             output.close()
-    except Exception:  # noqa: BLE001 - a PyAV without a FLAC encoder: the check is skipped, not failed
+    except Exception:  
         path.unlink(missing_ok=True)
         return False
     return True
-
 
 def check_engine(command: list[str], *, env: dict[str, str] | None = None, timeout: float = 90.0) -> dict:
     """Start the engine on an empty data folder, ask it a few things and shut it down cleanly. Returns a summary."""
@@ -162,12 +150,11 @@ def check_engine(command: list[str], *, env: dict[str, str] | None = None, timeo
             if Path(info["data_root"]).resolve() != data_root.resolve():
                 raise BuildError(f"The engine ignored SYLVA_DATA_ROOT: it uses {info['data_root']}")
             engine.call("get_settings", 3)
-            engine.call("statistics", 4)  # runs real database queries, so a missing schema.sql shows up here
+            engine.call("statistics", 4) 
             engine.call("list_models", 5)
             read_flac = None
             sample = data_root / "sample.flac"
             if info.get("capabilities", {}).get("audio_decode") and make_sample_flac(sample):
-                # a real compressed file through the real decoder: a missing codec library shows up here
                 imported = engine.call("import_audio_path", 6, path=str(sample), process=False)
                 length = imported["recording"]["duration_seconds"]
                 if abs(length - 1.0) > 0.1:
@@ -193,7 +180,6 @@ def check_engine(command: list[str], *, env: dict[str, str] | None = None, timeo
         finally:
             engine.close()
 
-
 def self_check(command: list[str], env: dict[str, str] | None = None) -> dict:
     """Run `<engine> --self-check` and return its JSON report (the exit code is 1 if a component is broken)."""
     result = subprocess.run(
@@ -211,7 +197,6 @@ def self_check(command: list[str], env: dict[str, str] | None = None) -> dict:
             f"`--self-check` printed something unexpected (exit code {result.returncode}):\n{result.stdout}{result.stderr}"
         ) from None
 
-
 def compare_components(expected: dict, built: dict, *, with_llm: bool = False) -> list[str]:
     """What loads from the source tree but not from the bundle (the usual packaging mistake: a missing library)."""
     problems = []
@@ -224,7 +209,6 @@ def compare_components(expected: dict, built: dict, *, with_llm: bool = False) -
                 f"{name} works from the source tree but not in the build: {got.get('error', 'not included')}"
             )
     return problems
-
 
 def folder_size_mb(folder: Path) -> float:
     """Space the files in a folder take up. Links add nothing and a file with two names is counted once."""
@@ -242,10 +226,8 @@ def folder_size_mb(folder: Path) -> float:
         total += info.st_size
     return total / (1024 * 1024)
 
-
 def drop_duplicate_links(bundle: Path) -> int:
     """Remove the links PyInstaller makes on Linux from `_internal/libX.so` to `_internal/<package>.libs/libX.so`.
-
     The links only save disk space, and the engine finds each library through the package folder anyway. The
     installer builders follow links and store every one as a second full copy (about 200 MB), so they go.
     """
@@ -263,8 +245,6 @@ def drop_duplicate_links(bundle: Path) -> int:
             removed += 1
     return removed
 
-
-# ── the steps ──────────────────────────────────────────────────────────────────────────────────────
 def build_engine(*, with_llm: bool = False) -> Path:
     try:
         import PyInstaller  # noqa: F401
@@ -299,7 +279,6 @@ def build_engine(*, with_llm: bool = False) -> Path:
     log(f"Built {BUNDLE_DIR} ({folder_size_mb(BUNDLE_DIR):.0f} MB)")
     return exe
 
-
 def check_built_engine() -> None:
     exe = BUNDLE_DIR / EXE_NAME
     if not exe.is_file():
@@ -316,12 +295,10 @@ def check_built_engine() -> None:
     if not report["capabilities"].get("transcription"):
         log("Note: this build cannot transcribe (faster-whisper was not installed when it was built).")
 
-
 def check_dev_engine() -> None:
     path = os.pathsep.join(filter(None, [str(ENGINE_DIR), os.environ.get("PYTHONPATH")]))
     report = check_engine([sys.executable, "-m", "engine"], env={"PYTHONPATH": path})
     log("The engine from the source tree starts and answers: " + json.dumps(report))
-
 
 def build_app(bundles: list[str] | None, *, with_llm: bool = False) -> None:
     if shutil.which("cargo") is None:
@@ -338,34 +315,27 @@ def build_app(bundles: list[str] | None, *, with_llm: bool = False) -> None:
     target = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "src-tauri" / "target")
     log(f"The installer is in {target / 'release' / 'bundle'}")
 
-
 def clean() -> None:
     for folder in (DIST_DIR, WORK_DIR):
         if folder.exists():
             shutil.rmtree(folder)
             log(f"Removed {folder}")
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build Sylva.", formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__
     )
     commands = parser.add_subparsers(dest="command", required=True)
-
     engine = commands.add_parser("engine", help="build dist/sylva-engine/ with PyInstaller and check it")
     engine.add_argument("--with-llm", action="store_true", help="also bundle llama.cpp (large; weak at Hindi)")
-
     check = commands.add_parser("check", help="start the engine and talk to it")
     check.add_argument("--dev", action="store_true", help="check the engine in the source tree instead of dist/")
-
     app = commands.add_parser("app", help="build the engine and the installer")
     app.add_argument(
         "--bundles", nargs="+", metavar="KIND", help="only these installer kinds, e.g. deb appimage msi nsis dmg"
     )
     app.add_argument("--with-llm", action="store_true", help="also bundle llama.cpp (large; weak at Hindi)")
-
     commands.add_parser("clean", help="remove dist/ and build/")
-
     args = parser.parse_args(argv)
     try:
         if args.command == "engine":
@@ -381,7 +351,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
