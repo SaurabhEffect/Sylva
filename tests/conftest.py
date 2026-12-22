@@ -1,8 +1,4 @@
-"""Shared fixtures for the Sylva engine tests.
-
-Everything here runs without a microphone, a Whisper model or an internet connection: the
-speech model is replaced by small fakes and the microphone by a fake ``sounddevice`` module.
-"""
+"""Shared test fixtures for Sylva, using fakes so no microphone, Whisper model, or internet is needed."""
 
 from __future__ import annotations
 
@@ -13,19 +9,16 @@ import threading
 import time
 import types
 from pathlib import Path
-
 import numpy as np
 import pytest
 
 from engine.ipc_server import IPCServer
 from tests.helpers import SAMPLE_RATE, make_noise, make_speechlike, write_wav  # noqa: E402,F401
 
-
 def pytest_configure(config):
     config.addinivalue_line("markers", "slow: slow tests (run them with -m slow)")
     config.addinivalue_line("markers", "integration: starts the engine as a separate process")
     config.addinivalue_line("markers", "performance: timing / memory measurements")
-
 
 def pytest_collection_modifyitems(config, items):
     """Skip ``slow`` tests unless they were asked for with ``-m``."""
@@ -36,8 +29,7 @@ def pytest_collection_modifyitems(config, items):
         if "slow" in item.keywords:
             item.add_marker(skip)
 
-
-# ── Audio helpers (see helpers.py) ────────────────────────────────────────────
+# Audio helpers
 @pytest.fixture
 def speech_wav(tmp_path) -> Path:
     """1 s noise, 6 s tone, 1 s noise, 5 s tone, 30 s noise, 12 s tone, 2 s noise (57 s)."""
@@ -54,11 +46,9 @@ def speech_wav(tmp_path) -> Path:
     )
     return write_wav(tmp_path / "speech.wav", samples)
 
-
 @pytest.fixture
 def silent_wav(tmp_path) -> Path:
     return write_wav(tmp_path / "silent.wav", np.zeros(SAMPLE_RATE * 3, dtype="<i2"))
-
 
 @pytest.fixture
 def stereo_44k_wav(tmp_path) -> Path:
@@ -67,34 +57,27 @@ def stereo_44k_wav(tmp_path) -> Path:
     right = (2000 * np.sin(2 * np.pi * 500 * t)).astype("<i2")
     return write_wav(tmp_path / "stereo.wav", np.stack([left, right], axis=1), rate=44100, channels=2)
 
-
-# ── Engine objects ────────────────────────────────────────────────────────────
+# Engine fixtures
 @pytest.fixture
 def data_root(tmp_path) -> Path:
     return tmp_path / "data"
 
-
 @pytest.fixture
 def config(data_root):
     from engine.config import Config
-
     cfg = Config(data_root)
     cfg.ensure_directories()
     return cfg
 
-
 @pytest.fixture
 def database(config):
     from engine.storage.db import Database
-
     db = Database(config.database_path)
     yield db
     db.close()
 
-
 class FakeWindowASR:
     """Stands in for ``ASREngine``: one segment per window, deterministic text."""
-
     model_label = "fake:windowed"
 
     def __init__(self, text: str = "um namaste dosto main main aaj बात करेंगे", language: str = "hi"):
@@ -126,15 +109,12 @@ class FakeWindowASR:
         self.unloads += 1
         return True
 
-
 @pytest.fixture
 def fake_asr():
     return FakeWindowASR()
 
-
 class FakeSoundDevice(types.ModuleType):
     """A minimal ``sounddevice``: one input device that "hears" a 440 Hz tone."""
-
     fail_at_16k = False
 
     class RawInputStream:
@@ -147,7 +127,6 @@ class FakeSoundDevice(types.ModuleType):
 
         def start(self):
             self._run = True
-
             def feed():
                 position = 0
                 while self._run:
@@ -181,7 +160,6 @@ class FakeSoundDevice(types.ModuleType):
             return devices[1 if device is None else device]
         return devices
 
-
 @pytest.fixture
 def fake_sounddevice(monkeypatch):
     module = FakeSoundDevice()
@@ -189,12 +167,10 @@ def fake_sounddevice(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", module)
     return module
 
-
 @pytest.fixture
 def fake_whisper(monkeypatch):
     """Install a pretend ``faster_whisper`` so the real engine code runs without model files."""
     from tests.helpers import make_fake_faster_whisper
-
     module = make_fake_faster_whisper()
     module.WhisperModel.instances = []
     module.WhisperModel.script = None
@@ -204,26 +180,21 @@ def fake_whisper(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper.utils", module.utils)
     return module
 
-
 @pytest.fixture
 def no_faster_whisper(monkeypatch):
     """Make ``import faster_whisper`` fail, as on a machine without the optional dependency."""
     monkeypatch.setitem(sys.modules, "faster_whisper", None)
     monkeypatch.setitem(sys.modules, "faster_whisper.utils", None)
 
-
 @pytest.fixture
 def server(data_root, fake_asr):
     from engine.ipc_server import IPCServer
-
     instance = IPCServer(data_root, asr=fake_asr)
     yield instance
     instance.close()
 
-
 class Rpc:
     """Tiny helper to call a server and unwrap the answer."""
-
     def __init__(self, server):
         self.server = server
         self._next = 0
@@ -247,17 +218,14 @@ class Rpc:
             time.sleep(0.02)
         raise AssertionError(f"job {job_id} did not finish")
 
-
 @pytest.fixture
 def rpc(server):
     return Rpc(server)
 
-
-# ── Older fixtures kept for the existing tests ────────────────────────────────
+# Legacy fixtures
 @pytest.fixture
 def mock_config():
     from engine.config import Config
-
     cfg = Config()
     cfg.model_size = "base"
     cfg.device = "cpu"
@@ -265,11 +233,9 @@ def mock_config():
     cfg.language = "en"
     return cfg
 
-
-# ── Helpers shared by the protocol tests ──────────────────────────────────────
+# Protocol helpers
 class BlockingASR(FakeWindowASR):
     """Holds every transcription until released, so tests can look at a running job."""
-
     def __init__(self):
         super().__init__()
         self.entered = threading.Event()
@@ -280,11 +246,9 @@ class BlockingASR(FakeWindowASR):
         assert self.release.wait(15), "test forgot to release the ASR"
         return super().transcribe_array(*args, **kwargs)
 
-
 @pytest.fixture
 def make_server(data_root):
     created = []
-
     def make(**kwargs):
         instance = IPCServer(kwargs.pop("data_root", data_root), **kwargs)
         created.append(instance)
@@ -293,7 +257,6 @@ def make_server(data_root):
     yield make
     for instance in created:
         instance.close()
-
 
 def upload(rpc, path, filename=None, chunk=64 * 1024, **params):
     data = Path(path).read_bytes()
@@ -306,12 +269,10 @@ def upload(rpc, path, filename=None, chunk=64 * 1024, **params):
         )
     return rpc("import_audio_finish", upload_id=begin["upload_id"], **params)
 
-
 def import_and_process(rpc, wav):
     result = upload(rpc, wav, process=True)
     rpc.wait_job(result["job"]["id"])
     return result["recording"]["id"]
-
 
 def error_of(rpc, command, **params):
     answer = rpc.raw(command, **params)

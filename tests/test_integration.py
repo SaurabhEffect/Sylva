@@ -1,7 +1,5 @@
-"""Whole-system scenarios through the protocol: what a person actually does with the app.
-
-The microphone and the speech model are replaced by fakes (see conftest); everything else is real: the
-audio pipeline, the database and its search index, backups and the job queue.
+"""End-to-end app scenarios with a fake microphone and speech model.
+The audio pipeline, database, backups, and job queue are real.
 """
 
 import gc
@@ -10,15 +8,12 @@ import statistics
 import time
 import tracemalloc
 from pathlib import Path
-
 import numpy as np
 import pytest
-
 from engine import ipc_server
 from engine.audio.wavio import SAMPLE_RATE, WavWriter
 from tests.conftest import FakeWindowASR, error_of, import_and_process, upload
 from tests.helpers import make_noise, make_speechlike
-
 
 def long_wav(path: Path, minutes: float, speak: int = 40, rest: int = 20) -> Path:
     """A recording that talks for ``speak`` s then rests for ``rest`` s, every minute; written in pieces."""
@@ -34,23 +29,18 @@ def long_wav(path: Path, minutes: float, speak: int = 40, rest: int = 20) -> Pat
     writer.close()
     return path
 
-
 def found(rpc, query, **filters) -> set:
     return {hit["recording_id"] for hit in rpc("search", query=query, limit=200, **filters)["items"]}
 
-
-# ── What a person does ────────────────────────────────────────────────────────
 class TestEverydayUse:
     def test_the_whole_story_import_read_search_tag_back_up_lose_restore(self, rpc, server, speech_wav):
         rpc("update_settings", settings={"language": "hi"})
         recording_id = import_and_process(rpc, speech_wav)
-
         recording = rpc("get_recording", recording_id=recording_id)
         assert recording["status"] == "done" and recording["language"] == "hi" and recording["has_audio"] is True
         assert (
             recording["duration_seconds"] == pytest.approx(57.0, abs=0.1) and recording["original_name"] == "speech.wav"
         )
-
         tiers = rpc("get_transcripts", recording_id=recording_id)["transcripts"]
         assert set(tiers) == {"raw", "clean", "rephrased"}
         assert "um" in tiers["raw"]["text"].split() and "um" not in tiers["clean"]["text"].split()
@@ -60,21 +50,17 @@ class TestEverydayUse:
         for mark in tiers["raw"]["fillers"] + tiers["raw"]["stammers"]:  # what the viewer needs to highlight the words
             segment = tiers["raw"]["segments"][mark["seg_index"]]
             assert segment["text"][mark["start_char"] : mark["end_char"]] in ("um", "main main")
-
         assert found(rpc, "namaste") == {recording_id} and found(rpc, "बात करेंगे") == {recording_id}
         rpc("tag_recording", recording_id=recording_id, tag="खास")
         assert [t["name"] for t in rpc("list_tags")] == ["खास"]
         assert found(rpc, "namaste", tag="खास") == {recording_id} and found(rpc, "namaste", tag="other") == set()
-
         stats = rpc("statistics")
         assert stats["total_recordings"] == 1 and stats["total_fillers"] == 2 and stats["total_stammers"] == 2
         assert stats["language_distribution"] == {"hi": 1}
-
-        backup = rpc("backup", mode="full", label="story")
+        backup = rpc("backup", mode="full", label="story"
         audio = Path(recording["audio_path"])
         rpc("delete_recording", recording_id=recording_id)
         assert not audio.exists() and found(rpc, "namaste") == set() and rpc("list_tags") == []
-
         restored = rpc("restore_backup", name=Path(backup["db_path"]).name)
         assert restored["recordings"] == 1 and restored["audio_files_restored"] == 1
         assert audio.is_file() and found(rpc, "namaste") == {recording_id}
@@ -139,8 +125,6 @@ class TestEverydayUse:
         assert Path(recording["audio_path"]).is_file(), "a failure must never cost the audio"
         assert rpc("list_recordings")["total"] == 1
 
-
-# ── Long recordings on a small computer ───────────────────────────────────────
 class TestLongRecordings:
     @staticmethod
     def peak_megabytes(rpc, wav: Path) -> float:
@@ -200,8 +184,6 @@ class TestLongRecordings:
         offsets = [call["offset"] for call in asr.calls]
         assert offsets == sorted(offsets) and offsets[0] < 5 and offsets[-1] > 500
 
-
-# ── Speed with a big library ──────────────────────────────────────────────────
 @pytest.mark.performance
 class TestSpeed:
     WORDS = [
@@ -275,7 +257,6 @@ class TestSpeed:
                 if index % 10 == 0:
                     server.database.tag_recording(recording_id, "tenth")
         return rpc
-
     @staticmethod
     def typical(call, repeats=5) -> float:
         timings = []
@@ -311,8 +292,6 @@ class TestSpeed:
         rpc("restore_backup", name=Path(backup["db_path"]).name)
         assert rpc("list_recordings")["total"] == 1000 and found(rpc, "yodeling") == {"rec0500"}
 
-
-# ── When things go wrong ──────────────────────────────────────────────────────
 class TestRecovery:
     def test_a_damaged_database_is_set_aside_and_the_app_starts_fresh(self, make_server, data_root, speech_wav):
         database = data_root / "db" / "app.db"
