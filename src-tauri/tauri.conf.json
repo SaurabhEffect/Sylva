@@ -1,7 +1,8 @@
 {
+  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sylva",
-  "version": "0.1.0",
-  "identifier": "com.sylva.app",
+  "version": "0.2.0",
+  "identifier": "io.github.saurabheffect.sylva",
   "build": {
     "frontendDist": "../src-ui"
   },
@@ -9,17 +10,40 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "main",
         "title": "Sylva",
-        "width": 960,
-        "height": 720,
-        "minWidth": 420,
-        "minHeight": 560
+        "width": 1100,
+        "height": 760,
+        "minWidth": 760,
+        "minHeight": 560,
+        "dragDropEnabled": false
       }
-    ]
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": []
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "SaurabhEffect",
+    "category": "Productivity",
+    "linux": {
+      "deb": { "depends": ["libportaudio2"] },
+      "rpm": { "depends": ["portaudio"] }
+    },
+    "shortDescription": "Private speech-to-text for Hindi, English and Hinglish.",
+    "longDescription": "Sylva records or imports speech, turns it into searchable text on your own computer, and shows where you use filler words or stammer. Nothing leaves the device."
   }
 }

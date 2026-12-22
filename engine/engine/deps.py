@@ -22,9 +22,7 @@ _COMPONENTS = (
     (
         "ctranslate2",
         "ctranslate2",
-        lambda module: {
-            "compute_types": sorted(module.get_supported_compute_types("cpu"))
-        },
+        lambda module: {"compute_types": sorted(module.get_supported_compute_types("cpu"))},
     ),
     ("PyAV", "av", None),
     ("tokenizers", "tokenizers", None),
@@ -58,9 +56,7 @@ def self_check() -> dict[str, dict]:
             else:  # something it needs is missing
                 report[label] = {"ok": False, "error": f"ModuleNotFoundError: {error}"}
             continue
-        except (
-            Exception
-        ) as error:  # noqa: BLE001 - an import can fail in many ways (OSError for a missing .so, ...)
+        except Exception as error:  # noqa: BLE001 - an import can fail in many ways (OSError for a missing .so, ...)
             report[label] = {"ok": False, "error": f"{type(error).__name__}: {error}"}
             continue
         entry: dict = {

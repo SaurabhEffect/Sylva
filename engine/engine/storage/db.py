@@ -95,9 +95,7 @@ class Database:
         self._depth = 0
         self._closed = False
         self._words_cache: tuple[tuple[int, int], list[dict]] | None = None
-        self.connection = sqlite3.connect(
-            str(self.path), timeout=30, check_same_thread=False
-        )
+        self.connection = sqlite3.connect(str(self.path), timeout=30, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
         try:
             self._configure()
@@ -155,21 +153,15 @@ class Database:
             con.commit()
 
     def _add_missing_columns(self, table: str, columns: dict[str, str]) -> None:
-        existing = {
-            row[1] for row in self.connection.execute(f"PRAGMA table_info({table})")
-        }
+        existing = {row[1] for row in self.connection.execute(f"PRAGMA table_info({table})")}
         for name, ddl in columns.items():
             if name not in existing:
                 self.connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
     def _fts_in_sync(self) -> bool:
         try:
-            transcripts = self.connection.execute(
-                "SELECT COUNT(*) FROM transcripts"
-            ).fetchone()[0]
-            indexed = self.connection.execute(
-                "SELECT COUNT(*) FROM transcript_search_docsize"
-            ).fetchone()[0]
+            transcripts = self.connection.execute("SELECT COUNT(*) FROM transcripts").fetchone()[0]
+            indexed = self.connection.execute("SELECT COUNT(*) FROM transcript_search_docsize").fetchone()[0]
             return transcripts == indexed
         except sqlite3.DatabaseError:
             return False
@@ -178,9 +170,7 @@ class Database:
     def rebuild_search_index(self) -> int:
         """Rebuild the full-text index from the ``transcripts`` table."""
         with self.transaction():
-            self.connection.execute(
-                "INSERT INTO transcript_search(transcript_search) VALUES('rebuild')"
-            )
+            self.connection.execute("INSERT INTO transcript_search(transcript_search) VALUES('rebuild')")
         return self.connection.execute("SELECT COUNT(*) FROM transcripts").fetchone()[0]
 
     @contextlib.contextmanager
@@ -267,15 +257,11 @@ class Database:
         recording["id"] = recording_id
         recording["created_at"] = recording.get("created_at") or _now()
         recording["duration_seconds"] = float(recording.get("duration_seconds") or 0.0)
-        recording["raw_audio_path"] = str(
-            recording.get("raw_audio_path") or recording.get("filename") or ""
-        )
+        recording["raw_audio_path"] = str(recording.get("raw_audio_path") or recording.get("filename") or "")
         recording["sample_rate"] = int(recording.get("sample_rate") or 16000)
         recording["status"] = recording.get("status") or "recorded"
         if isinstance(recording.get("device_info"), dict):
-            recording["device_info"] = json.dumps(
-                recording["device_info"], ensure_ascii=False
-            )
+            recording["device_info"] = json.dumps(recording["device_info"], ensure_ascii=False)
 
         values = [recording.get(column) for column in _RECORDING_COLUMNS]
         with self.transaction() as con:
@@ -292,14 +278,10 @@ class Database:
         if not fields:
             return
         if isinstance(fields.get("device_info"), dict):
-            fields["device_info"] = json.dumps(
-                fields["device_info"], ensure_ascii=False
-            )
+            fields["device_info"] = json.dumps(fields["device_info"], ensure_ascii=False)
         with self.transaction() as con:
             con.execute(
-                "UPDATE recordings SET "
-                + ", ".join(f"{key} = ?" for key in fields)
-                + " WHERE id = ?",
+                "UPDATE recordings SET " + ", ".join(f"{key} = ?" for key in fields) + " WHERE id = ?",
                 [*fields.values(), recording_id],
             )
 
@@ -311,16 +293,12 @@ class Database:
                 "UPDATE recordings SET status = 'failed', error = 'Processing was interrupted; please process again.' "
                 "WHERE status = 'processing'"
             ).rowcount
-            con.execute(
-                "UPDATE recordings SET status = 'recorded' WHERE status = 'queued'"
-            )
+            con.execute("UPDATE recordings SET status = 'recorded' WHERE status = 'queued'")
         return failed
 
     @_synchronized
     def get_recording(self, recording_id: str) -> dict | None:
-        row = self.connection.execute(
-            "SELECT * FROM recordings WHERE id = ?", (recording_id,)
-        ).fetchone()
+        row = self.connection.execute("SELECT * FROM recordings WHERE id = ?", (recording_id,)).fetchone()
         if row is None:
             return None
         item = _decorate_recording(dict(row))
@@ -344,22 +322,16 @@ class Database:
         """Delete a recording with its transcripts, annotations and tags.
         Returns the deleted row (so the caller can remove the audio files) or ``None``.
         """
-        row = self.connection.execute(
-            "SELECT * FROM recordings WHERE id = ?", (recording_id,)
-        ).fetchone()
+        row = self.connection.execute("SELECT * FROM recordings WHERE id = ?", (recording_id,)).fetchone()
         if row is None:
             return None
         with self.transaction() as con:
             con.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
-            con.execute(
-                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM recording_tags)"
-            )
+            con.execute("DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM recording_tags)")
         self._words_cache = None
         return _decorate_recording(dict(row))
 
-    def _recording_filter(
-        self, tag: str | None, status: str | None
-    ) -> tuple[str, list]:
+    def _recording_filter(self, tag: str | None, status: str | None) -> tuple[str, list]:
         clauses: list[str] = []
         params: list = []
         if tag:
@@ -374,13 +346,9 @@ class Database:
         return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
     @_synchronized
-    def count_recordings(
-        self, *, tag: str | None = None, status: str | None = None
-    ) -> int:
+    def count_recordings(self, *, tag: str | None = None, status: str | None = None) -> int:
         where, params = self._recording_filter(tag, status)
-        return self.connection.execute(
-            f"SELECT COUNT(*) FROM recordings r{where}", params
-        ).fetchone()[0]
+        return self.connection.execute(f"SELECT COUNT(*) FROM recordings r{where}", params).fetchone()[0]
 
     @_synchronized
     def list_recordings(
@@ -407,10 +375,7 @@ class Database:
         if limit is not None:
             sql += " LIMIT ? OFFSET ?"
             params = [*params, int(limit), int(offset)]
-        rows = [
-            _decorate_recording(dict(row))
-            for row in self.connection.execute(sql, params)
-        ]
+        rows = [_decorate_recording(dict(row)) for row in self.connection.execute(sql, params)]
         tags = self._tags_for([row["id"] for row in rows])
         for row in rows:
             row["tags"] = tags.get(row["id"], [])
@@ -492,9 +457,7 @@ class Database:
     def clear_transcripts(self, recording_id: str) -> int:
         """Delete every transcript tier of a recording (used before re-processing)."""
         with self.transaction() as con:
-            removed = con.execute(
-                "DELETE FROM transcripts WHERE recording_id = ?", (recording_id,)
-            ).rowcount
+            removed = con.execute("DELETE FROM transcripts WHERE recording_id = ?", (recording_id,)).rowcount
         self._words_cache = None
         return removed
 
@@ -536,9 +499,7 @@ class Database:
         return TranscriptMap(result)
 
     @_synchronized
-    def add_annotations(
-        self, transcript_id: int, fillers: Iterable[dict], stammers: Iterable[dict]
-    ) -> None:
+    def add_annotations(self, transcript_id: int, fillers: Iterable[dict], stammers: Iterable[dict]) -> None:
         with self.transaction() as con:
             con.executemany(
                 "INSERT INTO filler_annotations "
@@ -590,24 +551,14 @@ class Database:
     def add_tag(self, name: str) -> int:
         name = self.clean_tag(name)
         with self.transaction() as con:
-            existing = con.execute(
-                "SELECT id FROM tags WHERE name = ?", (name,)
-            ).fetchone()
+            existing = con.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()
             if existing:
                 return existing[0]
-            return int(
-                con.execute("INSERT INTO tags (name) VALUES (?)", (name,)).lastrowid
-                or 0
-            )
+            return int(con.execute("INSERT INTO tags (name) VALUES (?)", (name,)).lastrowid or 0)
 
     @_synchronized
     def tag_recording(self, recording_id: str, tag_name: str) -> None:
-        if (
-            self.connection.execute(
-                "SELECT 1 FROM recordings WHERE id = ?", (recording_id,)
-            ).fetchone()
-            is None
-        ):
+        if self.connection.execute("SELECT 1 FROM recordings WHERE id = ?", (recording_id,)).fetchone() is None:
             raise LookupError(f"recording not found: {recording_id}")
         with self.transaction() as con:
             tag_id = self.add_tag(tag_name)
@@ -624,16 +575,11 @@ class Database:
                 "(SELECT id FROM tags WHERE name = ?)",
                 (recording_id, " ".join(str(tag_name).split())),
             )
-            con.execute(
-                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM recording_tags)"
-            )
+            con.execute("DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM recording_tags)")
 
     @_synchronized
     def list_tags(self) -> list[str]:
-        return [
-            row[0]
-            for row in self.connection.execute("SELECT name FROM tags ORDER BY name")
-        ]
+        return [row[0] for row in self.connection.execute("SELECT name FROM tags ORDER BY name")]
 
     @_synchronized
     def list_tags_with_counts(self) -> list[dict]:
@@ -647,9 +593,7 @@ class Database:
 
     @_synchronized
     def get_setting(self, key: str, default: str | None = None) -> str | None:
-        row = self.connection.execute(
-            "SELECT value FROM settings WHERE key = ?", (key,)
-        ).fetchone()
+        row = self.connection.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
         return row[0] if row else default
 
     @_synchronized
@@ -658,10 +602,7 @@ class Database:
 
     @_synchronized
     def get_all_settings(self) -> dict[str, str]:
-        return {
-            row[0]: row[1]
-            for row in self.connection.execute("SELECT key, value FROM settings")
-        }
+        return {row[0]: row[1] for row in self.connection.execute("SELECT key, value FROM settings")}
 
     @_synchronized
     def set_many_settings(self, settings: dict[str, str]) -> None:
@@ -679,12 +620,8 @@ class Database:
             "SELECT COUNT(*), COALESCE(SUM(duration_seconds), 0), "
             "COALESCE(SUM(status = 'done'), 0), COALESCE(SUM(status = 'failed'), 0) FROM recordings"
         ).fetchone()
-        total_fillers = con.execute(
-            "SELECT COUNT(*) FROM filler_annotations"
-        ).fetchone()[0]
-        total_stammers = con.execute(
-            "SELECT COUNT(*) FROM stammer_annotations"
-        ).fetchone()[0]
+        total_fillers = con.execute("SELECT COUNT(*) FROM filler_annotations").fetchone()[0]
+        total_stammers = con.execute("SELECT COUNT(*) FROM stammer_annotations").fetchone()[0]
 
         filler_frequency = [
             {"text": row[0], "count": row[1]}
@@ -722,9 +659,7 @@ class Database:
             "daily_activity": daily_activity,
             "top_words": self._top_words(20),
             "languages": languages,
-            "language_distribution": {
-                item["language"]: item["count"] for item in languages
-            },
+            "language_distribution": {item["language"]: item["count"] for item in languages},
         }
 
     def _top_words(self, limit: int, scan_limit: int = 3000) -> list[dict]:
@@ -747,18 +682,14 @@ class Database:
                 for word in TOKEN_RE.findall(text.casefold())
                 if len(word) > 1 and word not in STOP_WORDS and not word.isdigit()
             )
-        words = [
-            {"word": word, "count": count} for word, count in counter.most_common(50)
-        ]
+        words = [{"word": word, "count": count} for word, count in counter.most_common(50)]
         self._words_cache = (signature, words)
         return words[:limit]
 
     @_synchronized
     def restore_from(self, backup_path: Path | str) -> None:
         """Replace the contents of this database with the backup at ``backup_path``."""
-        source = sqlite3.connect(
-            f"{Path(backup_path).resolve().as_uri()}?mode=ro", uri=True
-        )
+        source = sqlite3.connect(f"{Path(backup_path).resolve().as_uri()}?mode=ro", uri=True)
         try:
             source.backup(self.connection)
         finally:
@@ -785,9 +716,7 @@ class Database:
         except sqlite3.DatabaseError as error:
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
             moved = path.with_name(f"{path.name}.corrupt-{stamp}")
-            logger.error(
-                "Database %s is damaged (%s); moving it to %s", path, error, moved
-            )
+            logger.error("Database %s is damaged (%s); moving it to %s", path, error, moved)
             path.replace(moved)
             for suffix in ("-wal", "-shm"):
                 sidecar = Path(str(path) + suffix)

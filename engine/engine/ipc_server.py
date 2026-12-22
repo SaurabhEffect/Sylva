@@ -196,9 +196,7 @@ class IPCServer:
         self._inflight = 0
         self._inflight_cv = threading.Condition()
         self._closed = False
-        self.database, quarantined = Database.open_or_quarantine(
-            self.config.database_path
-        )
+        self.database, quarantined = Database.open_or_quarantine(self.config.database_path)
         if quarantined:
             self.warnings.append(quarantined)
         self.config.load_from_db(self.database)
@@ -216,14 +214,10 @@ class IPCServer:
         self._configure_asr()
         self.rephraser = rephraser if rephraser is not None else LocalRephraser()
         self.jobs = JobManager()
-        self._idle_thread = threading.Thread(
-            target=self._idle_loop, name="idle-unload", daemon=True
-        )
+        self._idle_thread = threading.Thread(target=self._idle_loop, name="idle-unload", daemon=True)
         self._idle_thread.start()
         self._commands: dict[str, Callable[[dict], Any]] = {
-            name[4:]: getattr(self, name)
-            for name in dir(self)
-            if name.startswith("cmd_")
+            name[4:]: getattr(self, name) for name in dir(self) if name.startswith("cmd_")
         }
 
     def _clean_tmp(self) -> None:
@@ -236,12 +230,7 @@ class IPCServer:
         """Re-attach recordings that were interrupted by a crash or power cut (audio without a database row)."""
         try:
             with self.database.lock:
-                known = {
-                    row[0]
-                    for row in self.database.connection.execute(
-                        "SELECT id FROM recordings"
-                    )
-                }
+                known = {row[0] for row in self.database.connection.execute("SELECT id FROM recordings")}
             for item in recover_orphans(self.config.raw_audio_dir, known):
                 self.database.add_recording(
                     {
@@ -327,9 +316,7 @@ class IPCServer:
                 SylvaErrorCode.NOT_FOUND,
                 SylvaErrorCode.UNKNOWN_COMMAND,
             ):
-                logger.warning(
-                    "%s failed: [%s] %s", command, error.code.value, error.message
-                )
+                logger.warning("%s failed: [%s] %s", command, error.code.value, error.message)
             payload = error.to_dict()
             return {
                 "id": request_id,
@@ -338,9 +325,7 @@ class IPCServer:
             }
         except Exception as error:  # noqa: BLE001
             logger.error("%s crashed:\n%s", command, traceback.format_exc())
-            translated = translate_exception(
-                error, default=SylvaErrorCode.INTERNAL_ERROR
-            )
+            translated = translate_exception(error, default=SylvaErrorCode.INTERNAL_ERROR)
             payload = translated.to_dict()
             return {
                 "id": request_id,
@@ -385,11 +370,7 @@ class IPCServer:
                         discarding = not complete
                         lines.put(_TOO_LONG)
                         continue
-                    lines.put(
-                        raw.decode("utf-8", "replace")
-                        if isinstance(raw, bytes)
-                        else raw
-                    )
+                    lines.put(raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw)
             except (OSError, ValueError):
                 pass
             finally:
@@ -503,9 +484,7 @@ class IPCServer:
         try:
             number = int(value)
         except (TypeError, ValueError):
-            raise invalid(
-                f"Parameter '{key}' must be a whole number.", field=key
-            ) from None
+            raise invalid(f"Parameter '{key}' must be a whole number.", field=key) from None
         return max(low, min(high, number))
 
     @staticmethod
@@ -523,9 +502,7 @@ class IPCServer:
 
     def _audio_state(self, rec: dict) -> tuple[Path | None, Path | None]:
         raw = resolve_audio_path(rec.get("raw_audio_path"), self.config.data_root)
-        processed = resolve_audio_path(
-            rec.get("processed_audio_path"), self.config.data_root
-        )
+        processed = resolve_audio_path(rec.get("processed_audio_path"), self.config.data_root)
         return raw, processed
 
     def _summary(self, rec: dict) -> dict:
@@ -563,9 +540,7 @@ class IPCServer:
         recording_id = self._text(params, key)
         rec = self.database.get_recording(recording_id)
         if rec is None:
-            raise not_found(
-                f"Recording not found: {recording_id}", recording=recording_id
-            )
+            raise not_found(f"Recording not found: {recording_id}", recording=recording_id)
         return rec
 
     def cmd_ping(self, params: dict) -> dict:
@@ -721,9 +696,7 @@ class IPCServer:
             try:
                 size = int(size)
             except (TypeError, ValueError):
-                raise invalid(
-                    "'size' must be a number of bytes.", field="size"
-                ) from None
+                raise invalid("'size' must be a number of bytes.", field="size") from None
             free = free_space_mb(self.config.tmp_dir)
             needed = size // (1024 * 1024) * 2 + 200
             if 0 <= free < needed:
@@ -763,9 +736,7 @@ class IPCServer:
         except (binascii.Error, ValueError):
             raise invalid("'data' is not valid base64.", field="data") from None
         if len(raw) > MAX_CHUNK_BYTES:
-            raise invalid(
-                f"A chunk may be at most {MAX_CHUNK_BYTES} bytes.", field="data"
-            )
+            raise invalid(f"A chunk may be at most {MAX_CHUNK_BYTES} bytes.", field="data")
         with upload.lock:
             if upload.size is not None and upload.received + len(raw) > upload.size:
                 raise invalid("More data was sent than announced.", field="data")
@@ -804,22 +775,16 @@ class IPCServer:
                     f"The upload is incomplete ({upload.received} of {upload.size} bytes).",
                     field="upload_id",
                 )
-            return self._finish_import(
-                upload.path, upload.filename, move=True, wanted=wanted
-            )
+            return self._finish_import(upload.path, upload.filename, move=True, wanted=wanted)
         except BaseException:
             upload.path.unlink(missing_ok=True)
             raise
 
     def cmd_import_audio_path(self, params: dict) -> dict:
         path = Path(self._text(params, "path", maximum=4096)).expanduser()
-        return self._finish_import(
-            path, path.name, move=False, wanted=self._flag(params, "process", True)
-        )
+        return self._finish_import(path, path.name, move=False, wanted=self._flag(params, "process", True))
 
-    def _finish_import(
-        self, path: Path, original_name: str, *, move: bool, wanted: bool
-    ) -> dict:
+    def _finish_import(self, path: Path, original_name: str, *, move: bool, wanted: bool) -> dict:
         info = self.capture.import_audio(path, move=move)
         try:
             self.database.add_recording(
@@ -860,9 +825,7 @@ class IPCServer:
         if not self.jobs.busy:
             self._configure_asr()
 
-    def _maybe_process(
-        self, recording_id: str, wanted: bool
-    ) -> tuple[dict | None, dict | None]:
+    def _maybe_process(self, recording_id: str, wanted: bool) -> tuple[dict | None, dict | None]:
         if not wanted:
             return None, None
         try:
@@ -878,16 +841,12 @@ class IPCServer:
         rec = self.database.get_recording(recording_id)
         if rec is not None and rec.get("status") == "queued":
             has_text = bool(self.database.get_transcripts(recording_id))
-            self.database.update_recording(
-                recording_id, status="done" if has_text else "recorded"
-            )
+            self.database.update_recording(recording_id, status="done" if has_text else "recorded")
 
     def _submit_process(self, recording_id: str) -> Job:
         rec = self.database.get_recording(recording_id)
         if rec is None:
-            raise not_found(
-                f"Recording not found: {recording_id}", recording=recording_id
-            )
+            raise not_found(f"Recording not found: {recording_id}", recording=recording_id)
         existing = self.jobs.active_for_recording(recording_id)
         if existing is not None:
             return existing
@@ -923,13 +882,9 @@ class IPCServer:
         def progress(stage: str, fraction: float, message: str) -> None:
             job.update(stage, fraction, message)
 
-        orchestrator = Orchestrator(
-            config, self.database, self.asr, self.rephraser, self.models
-        )
+        orchestrator = Orchestrator(config, self.database, self.asr, self.rephraser, self.models)
         started = time.monotonic()
-        result = orchestrator.process(
-            recording_id, progress=progress, cancelled=job.cancelled
-        )
+        result = orchestrator.process(recording_id, progress=progress, cancelled=job.cancelled)
         job.warnings.extend(result.get("warnings", []))
         logger.info(
             "Processed %s in %.1f s (%s)",
@@ -946,9 +901,7 @@ class IPCServer:
     def cmd_process(self, params: dict) -> dict:
         recording_id = self._text(params, "recording_id")
         if self.capture.active and self.capture.recording_id == recording_id:
-            raise SylvaError(
-                SylvaErrorCode.BUSY, "This recording is still being recorded."
-            )
+            raise SylvaError(SylvaErrorCode.BUSY, "This recording is still being recorded.")
         job = self._submit_process(recording_id)
         if self._flag(params, "wait", False):
             job.wait()
@@ -984,12 +937,8 @@ class IPCServer:
         tag = self._optional_text(params, "tag", maximum=100)
         status = self._optional_text(params, "status", maximum=20)
         if status is not None and status not in STATUSES:
-            raise invalid(
-                f"'status' must be one of: {', '.join(STATUSES)}.", field="status"
-            )
-        items = self.database.list_recordings(
-            tag=tag, status=status, limit=limit, offset=offset
-        )
+            raise invalid(f"'status' must be one of: {', '.join(STATUSES)}.", field="status")
+        items = self.database.list_recordings(tag=tag, status=status, limit=limit, offset=offset)
         total = self.database.count_recordings(tag=tag, status=status)
         return {
             "items": [self._summary(item) for item in items],
@@ -1006,9 +955,7 @@ class IPCServer:
         transcripts = self.database.get_transcripts(rec["id"])
         return {
             "recording": self._detail(rec),
-            "transcripts": {
-                tier: transcripts[tier] for tier in TIERS if tier in transcripts
-            },
+            "transcripts": {tier: transcripts[tier] for tier in TIERS if tier in transcripts},
         }
 
     def cmd_delete_recording(self, params: dict) -> dict:
@@ -1019,9 +966,7 @@ class IPCServer:
                 "This recording is being processed. Cancel the job first.",
             )
         if self.capture.active and self.capture.recording_id == rec["id"]:
-            raise SylvaError(
-                SylvaErrorCode.BUSY, "This recording is still being recorded."
-            )
+            raise SylvaError(SylvaErrorCode.BUSY, "This recording is still being recorded.")
         row = self.database.delete_recording(rec["id"])
         removed = remove_audio_files(
             [row.get("raw_audio_path"), row.get("processed_audio_path")] if row else [],
@@ -1089,9 +1034,7 @@ class IPCServer:
                 f"Could not compute statistics: {error}",
                 original_error=error,
             ) from error
-        result["storage"] = storage_stats(
-            self.config.data_root, self.config.backups_dir
-        )
+        result["storage"] = storage_stats(self.config.data_root, self.config.backups_dir)
         return result
 
     def _settings_payload(self) -> dict:
@@ -1103,9 +1046,7 @@ class IPCServer:
                 "compute_type": list(COMPUTE_TYPES),
                 "languages": LANGUAGES,
             },
-            "runtime": plan_runtime(
-                self.config, get_memory_info(), self.models.installed_asr_names()
-            ),
+            "runtime": plan_runtime(self.config, get_memory_info(), self.models.installed_asr_names()),
         }
 
     def cmd_get_settings(self, params: dict) -> dict:
@@ -1133,23 +1074,15 @@ class IPCServer:
             try:
                 self.config.save_to_db(self.database)
             except Exception as error:  # noqa: BLE001
-                raise translate_exception(
-                    error, default=SylvaErrorCode.STORAGE_FAILED
-                ) from error
+                raise translate_exception(error, default=SylvaErrorCode.STORAGE_FAILED) from error
             self.config.ensure_directories()
             self._configure_asr_if_idle()
             logger.info("Settings changed: %s", ", ".join(changed))
         return self._settings_payload()
 
     def cmd_list_models(self, params: dict) -> list:
-        selected = (
-            Path(self.config.model_path).name
-            if self.config.model_path
-            else self.config.model_size
-        )
-        return self.models.list_models(
-            selected_asr=selected, selected_llm=self.config.rephrase_model
-        )
+        selected = Path(self.config.model_path).name if self.config.model_path else self.config.model_size
+        return self.models.list_models(selected_asr=selected, selected_llm=self.config.rephrase_model)
 
     def _known_model(self, name: str) -> str:
         """``"asr"`` or ``"llm"`` for a model name the app can manage."""
@@ -1204,9 +1137,7 @@ class IPCServer:
             raise invalid("'mode' must be 'database' or 'full'.", field="mode")
         label = self._optional_text(params, "label", maximum=40)
         self.config.ensure_directories()
-        lock = (
-            self.database.lock
-        )  # held only while SQLite copies the pages, not while audio is copied
+        lock = self.database.lock  # held only while SQLite copies the pages, not while audio is copied
         if mode == "full":
             info = backup_full(
                 self.database.connection,
@@ -1232,9 +1163,7 @@ class IPCServer:
     def cmd_restore_backup(self, params: dict) -> dict:
         name = self._text(params, "name", maximum=500)
         if self.capture.active:
-            raise SylvaError(
-                SylvaErrorCode.BUSY, "Stop the recording before restoring a backup."
-            )
+            raise SylvaError(SylvaErrorCode.BUSY, "Stop the recording before restoring a backup.")
         if self.jobs.busy:
             raise SylvaError(
                 SylvaErrorCode.BUSY,
@@ -1251,15 +1180,9 @@ class IPCServer:
                 lock=self.database.lock,
             )
             self.database.restore_from(path)
-            self.config.save_to_db(
-                self.database
-            )  # keep this computer's settings, not the backup's
+            self.config.save_to_db(self.database)  # keep this computer's settings, not the backup's
         manifest = next(
-            (
-                item["manifest_path"]
-                for item in list_backups(self.config.backups_dir)
-                if item["name"] == path.name
-            ),
+            (item["manifest_path"] for item in list_backups(self.config.backups_dir) if item["name"] == path.name),
             None,
         )
         restored_audio = restore_audio(manifest, self.config.data_root)

@@ -10,11 +10,7 @@ ZWJ = "‍"
 
 def _combining_marks() -> str:
     """All Mn/Mc/Me code points in the Latin-diacritic and Indic/Arabic blocks."""
-    return "".join(
-        chr(code)
-        for code in range(0x0300, 0x0E80)
-        if unicodedata.category(chr(code)).startswith("M")
-    )
+    return "".join(chr(code) for code in range(0x0300, 0x0E80) if unicodedata.category(chr(code)).startswith("M"))
 
 
 WORD_MARKS: str = _combining_marks() + ZWNJ + ZWJ

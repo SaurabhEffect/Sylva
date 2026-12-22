@@ -34,16 +34,10 @@ def is_canonical(path: Path | str) -> bool:
     info = wav_info(path)
     if info is None:
         return False
-    return (
-        info["rate"] == SAMPLE_RATE
-        and info["channels"] == CHANNELS
-        and info["width"] == SAMPLE_WIDTH
-    )
+    return info["rate"] == SAMPLE_RATE and info["channels"] == CHANNELS and info["width"] == SAMPLE_WIDTH
 
 
-def iter_pcm16(
-    path: Path | str, block_frames: int = SAMPLE_RATE * 10
-) -> Iterator[np.ndarray]:
+def iter_pcm16(path: Path | str, block_frames: int = SAMPLE_RATE * 10) -> Iterator[np.ndarray]:
     """Yield the samples of a canonical WAV as int16 arrays of at most ``block_frames``."""
     with wave.open(str(path), "rb") as audio:
         while True:
@@ -180,12 +174,7 @@ def repair_wav_header(path: Path | str) -> float | None:
         size = path.stat().st_size
         with open(path, "r+b") as handle:
             header = handle.read(44)
-            if (
-                len(header) < 44
-                or header[0:4] != b"RIFF"
-                or header[8:16] != b"WAVEfmt "
-                or header[36:40] != b"data"
-            ):
+            if len(header) < 44 or header[0:4] != b"RIFF" or header[8:16] != b"WAVEfmt " or header[36:40] != b"data":
                 return None
             channels, rate = struct.unpack("<HI", header[22:24] + header[24:28])
             width_bits = struct.unpack("<H", header[34:36])[0]

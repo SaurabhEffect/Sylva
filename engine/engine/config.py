@@ -115,9 +115,7 @@ def _to_int(key: str, value: Any, strict: bool) -> int:
             raise ValueError
         number = int(number)
     except (TypeError, ValueError):
-        raise ValueError(
-            f"{key} must be a whole number between {low} and {high}"
-        ) from None
+        raise ValueError(f"{key} must be a whole number between {low} and {high}") from None
     if not low <= number <= high:
         if strict:
             raise ValueError(f"{key} must be between {low} and {high}")
@@ -164,20 +162,12 @@ def validate_setting(key: str, value: Any, *, strict: bool = True) -> Any:
         if text.lower() in ("", "auto"):
             return ""
         if not _LANGUAGE_RE.match(text.lower()):
-            raise ValueError(
-                "language must be empty (auto-detect) or a code such as 'en' or 'hi'"
-            )
+            raise ValueError("language must be empty (auto-detect) or a code such as 'en' or 'hi'")
         return text.lower()
     if key == "model_path":
         text = _to_str(key, value)
-        if (
-            text
-            and strict
-            and not (Path(text).expanduser().exists() or _REPO_ID_RE.match(text))
-        ):
-            raise ValueError(
-                "model_path must be an existing folder or a repository id like 'owner/name'"
-            )
+        if text and strict and not (Path(text).expanduser().exists() or _REPO_ID_RE.match(text)):
+            raise ValueError("model_path must be an existing folder or a repository id like 'owner/name'")
         return text
     if key in STR_LIMITS:
         return _to_str(key, value)
@@ -261,9 +251,7 @@ class Config:
         try:
             self.backups_dir.mkdir(parents=True, exist_ok=True)
         except OSError as error:  # a custom backup folder may be unavailable
-            logger.warning(
-                "Cannot create backup folder %s: %s", self.backups_dir, error
-            )
+            logger.warning("Cannot create backup folder %s: %s", self.backups_dir, error)
 
     @property
     def effective_beam_size(self) -> int:
@@ -339,9 +327,7 @@ class Config:
             except ValueError as error:
                 if strict:
                     raise
-                logger.warning(
-                    "Ignoring invalid saved setting %s=%r: %s", key, raw, error
-                )
+                logger.warning("Ignoring invalid saved setting %s=%r: %s", key, raw, error)
 
         candidate = self.to_dict()
         candidate.update(accepted)

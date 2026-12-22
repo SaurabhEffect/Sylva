@@ -18,9 +18,7 @@ def _is_stutter(token: str) -> bool:
     if len(parts) < 2 or any(len(p) > 4 for p in parts[:-1]):
         return False
     final = parts[-1]
-    return all(final.startswith(p) for p in parts[:-1]) and any(
-        ch.isalpha() for ch in final
-    )
+    return all(final.startswith(p) for p in parts[:-1]) and any(ch.isalpha() for ch in final)
 
 
 def _repetition(
@@ -56,9 +54,7 @@ def detect_stammers(
     else:
         units = [(None, text or "", None)]
     results: list[dict] = []
-    previous_last: tuple[str, bool] | None = (
-        None  # (normalised last word, ended a sentence)
-    )
+    previous_last: tuple[str, bool] | None = None  # (normalised last word, ended a sentence)
     for index, unit_text, segment in units:
         toks = _tokens(unit_text)
         i = 0
@@ -91,11 +87,7 @@ def detect_stammers(
             i = j + 1
         if previous_last and toks and not previous_last[1]:
             first = toks[0]
-            if (
-                first.norm == previous_last[0]
-                and not first.norm.isdigit()
-                and segment is not None
-            ):
+            if first.norm == previous_last[0] and not first.norm.isdigit() and segment is not None:
                 item = _repetition(unit_text, toks, 0, 0, index, segment)
                 item["text"] = f"{first.text} {first.text}"
                 results.append(item)
@@ -108,9 +100,7 @@ def detect_stammers(
             if pause_threshold_seconds <= gap <= max_pause_seconds:
                 results.append(
                     {
-                        "start_ms": int(
-                            round(float(segments[index - 1]["end"]) * 1000)
-                        ),
+                        "start_ms": int(round(float(segments[index - 1]["end"]) * 1000)),
                         "end_ms": int(round(float(segments[index]["start"]) * 1000)),
                         "type": TYPE_PAUSE,
                         "text": f"{gap:.1f}s pause",

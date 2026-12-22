@@ -111,9 +111,7 @@ class JobManager:
         self._running: Job | None = None
         self._on_idle = on_idle
         self._stopping = False
-        self._worker = threading.Thread(
-            target=self._loop, name="job-worker", daemon=True
-        )
+        self._worker = threading.Thread(target=self._loop, name="job-worker", daemon=True)
         self._worker.start()
 
     def submit(
@@ -128,9 +126,7 @@ class JobManager:
         with self._lock:
             if self._stopping:
                 raise SylvaError(SylvaErrorCode.BUSY, "The engine is shutting down.")
-            job = Job(
-                f"j_{next(self._counter)}", kind, func, recording_id, model, on_skipped
-            )
+            job = Job(f"j_{next(self._counter)}", kind, func, recording_id, model, on_skipped)
             self._jobs[job.id] = job
             self._trim()
             self._queue.put(job)
@@ -165,11 +161,7 @@ class JobManager:
     def active_for_recording(self, recording_id: str) -> Job | None:
         with self._lock:
             for job in self._jobs.values():
-                if (
-                    job.recording_id == recording_id
-                    and job.kind == "process"
-                    and job.active
-                ):
+                if job.recording_id == recording_id and job.kind == "process" and job.active:
                     return job
         return None
 
@@ -183,12 +175,8 @@ class JobManager:
     def counts(self) -> dict:
         with self._lock:
             return {
-                "running": sum(
-                    1 for job in self._jobs.values() if job.status == "running"
-                ),
-                "queued": sum(
-                    1 for job in self._jobs.values() if job.status == "queued"
-                ),
+                "running": sum(1 for job in self._jobs.values() if job.status == "running"),
+                "queued": sum(1 for job in self._jobs.values() if job.status == "queued"),
             }
 
     @property
@@ -269,9 +257,7 @@ class JobManager:
             except Cancelled:
                 self._finish(job, "cancelled", message="Cancelled")
             except SylvaError as error:
-                logger.warning(
-                    "Job %s failed: [%s] %s", job.id, error.code.value, error.message
-                )
+                logger.warning("Job %s failed: [%s] %s", job.id, error.code.value, error.message)
                 self._finish(
                     job,
                     "failed",
@@ -281,9 +267,7 @@ class JobManager:
                 )
             except Exception as error:  # noqa: BLE001
                 logger.error("Job %s crashed:\n%s", job.id, traceback.format_exc())
-                translated = translate_exception(
-                    error, default=SylvaErrorCode.INTERNAL_ERROR
-                )
+                translated = translate_exception(error, default=SylvaErrorCode.INTERNAL_ERROR)
                 self._finish(
                     job,
                     "failed",

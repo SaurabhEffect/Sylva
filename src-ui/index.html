@@ -3,32 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f2eee6" />
-    <title>Sylva | Offline Speech Workspace</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <meta name="color-scheme" content="light dark" />
+    <title>Sylva</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <a class="brand" href="#recording">
-          <span class="brand-mark">S</span>
+    <a class="skip-link" href="#main">Skip to the page</a>
+    <div class="app">
+      <header class="sidebar">
+        <a class="brand" href="#/record" aria-label="Sylva, home">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="currentColor" />
+            <path class="brand-leaf" d="M8 24C8 14 14 8 24 8c0 10-6 16-16 16z" />
+            <path d="M8 24l7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
           <span class="brand-name">Sylva</span>
         </a>
-        <p class="eyebrow">OFFLINE SPEECH WORKSPACE</p>
-        <nav aria-label="Primary navigation">
-          <a class="nav-link active" data-page="recording" href="#recording"><span class="nav-index">01</span><span class="nav-label">Record</span></a>
-          <a class="nav-link" data-page="history" href="#history"><span class="nav-index">02</span><span class="nav-label">History</span></a>
-          <a class="nav-link" data-page="search" href="#search"><span class="nav-index">03</span><span class="nav-label">Search</span></a>
-          <a class="nav-link" data-page="statistics" href="#statistics"><span class="nav-index">04</span><span class="nav-label">Statistics</span></a>
-          <a class="nav-link" data-page="settings" href="#settings"><span class="nav-index">05</span><span class="nav-label">Settings</span></a>
-        </nav>
-        <div class="offline-badge"><span></span>Local only</div>
-      </aside>
-      <main id="app" class="content" aria-live="polite"></main>
+        <nav id="nav" aria-label="Main"></nav>
+        <p class="private-note"><span class="dot" aria-hidden="true"></span>Everything stays on this computer</p>
+      </header>
+      <div class="workspace">
+        <div id="banner-slot"></div>
+        <main id="main" tabindex="-1"></main>
+      </div>
     </div>
-    <script type = "module" src="app.js"></script>
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+    <noscript>Sylva needs JavaScript, which is built into its window. If you see this, the app did not start correctly.</noscript>
   </body>
 </html>

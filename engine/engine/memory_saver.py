@@ -151,11 +151,7 @@ def choose_model(
     budget = available_mb - headroom_mb
     requested_cost = model_ram_mb(requested)
     installed_names = [name for name in installed if name != requested]
-    fitting = [
-        name
-        for name in installed_names
-        if model_ram_mb(name) < requested_cost and model_ram_mb(name) <= budget
-    ]
+    fitting = [name for name in installed_names if model_ram_mb(name) < requested_cost and model_ram_mb(name) <= budget]
     if fitting:
         chosen = max(fitting, key=model_ram_mb)
         reason = (
@@ -171,9 +167,7 @@ def choose_model(
     return ModelChoice(requested, requested, False, reason, low_ram=True)
 
 
-def plan_runtime(
-    config, info: dict | None = None, installed: Iterable[str] = ()
-) -> dict:
+def plan_runtime(config, info: dict | None = None, installed: Iterable[str] = ()) -> dict:
     """Describe what the engine will do with the current settings and RAM (for the UI)."""
     info = info or get_memory_info()
     requested = config.model_size
