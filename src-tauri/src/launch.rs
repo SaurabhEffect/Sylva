@@ -1,10 +1,10 @@
 //! Locate and start the bundled engine or the development Python package.
 
+use crate::bridge::BridgeError;
+use serde_json::json;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use serde_json::json;
-use crate::bridge::BridgeError;
 
 #[derive(Debug, Clone)]
 pub struct LaunchSpec {

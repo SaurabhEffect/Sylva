@@ -1,5 +1,8 @@
 //! Manage the Python engine process and its JSON-line protocol.
 
+use crate::launch::LaunchSpec;
+use serde::Serialize;
+use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -8,10 +11,7 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
-use serde::Serialize;
-use serde_json::{json, Value};
 use tokio::sync::oneshot;
-use crate::launch::LaunchSpec;
 
 const STDERR_LINES: usize = 200;
 const STDERR_LINE_CHARS: usize = 2000;
@@ -186,7 +186,7 @@ impl Inner {
         };
 
         let code = child.and_then(|mut child| {
-            let _ = child.kill(); 
+            let _ = child.kill();
             child.wait().ok().and_then(|status| status.code())
         });
         self.wait_for_stderr(generation);
@@ -459,7 +459,7 @@ impl Engine {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000); 
+            command.creation_flags(0x0800_0000);
         }
         let mut child = command.spawn().map_err(|error| {
             let message = format!("Could not start the engine ({}): {error}", spec.description);
@@ -517,7 +517,7 @@ fn read_stdout(inner: Arc<Inner>, generation: u64, stdout: ChildStdout) {
             continue;
         }
         let Some(id) = message.get("id").and_then(Value::as_u64) else {
-            continue; 
+            continue;
         };
         let outcome = if message.get("ok").and_then(Value::as_bool) == Some(true) {
             Ok(message.get_mut("result").map(Value::take).unwrap_or(Value::Null))

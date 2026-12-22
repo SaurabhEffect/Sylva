@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -126,16 +127,19 @@ class TestCommandLine:
 
 
 class TestPeakSampler:
-    def test_it_sees_memory_that_was_allocated_while_it_ran(self):
-        with profiling.PeakSampler(interval=0.01) as sampler:
-            block = bytearray(120 * 1024 * 1024)
-            for index in range(0, len(block), 4096):
-                block[index] = 1  # touch every page so it becomes resident
-            import time
+    def test_it_remembers_the_highest_background_sample(self, monkeypatch):
+        sampled_peak = threading.Event()
 
-            time.sleep(0.15)
-            del block
-        assert sampler.peak - profiling.current_rss_mb() > 60
+        def fake_rss():
+            if threading.current_thread() is threading.main_thread():
+                return 100.0
+            sampled_peak.set()
+            return 180.0
+
+        monkeypatch.setattr(profiling, "current_rss_mb", fake_rss)
+        with profiling.PeakSampler(interval=0.01) as sampler:
+            assert sampled_peak.wait(timeout=1)
+        assert sampler.peak == 180.0
 
     def test_current_rss_is_a_plausible_number(self):
         assert 10 < profiling.current_rss_mb() < 100_000

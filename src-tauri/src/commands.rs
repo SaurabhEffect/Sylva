@@ -1,8 +1,9 @@
 //! Tauri commands exposed to the user interface.
 
+use crate::bridge::{timeout_for, validate_command, BridgeError, Engine, Status};
 use serde_json::{json, Value};
 use tauri::State;
-use crate::bridge::{timeout_for, validate_command, BridgeError, Engine, Status};
+
 #[tauri::command]
 pub async fn engine_command(
     engine: State<'_, Engine>,
