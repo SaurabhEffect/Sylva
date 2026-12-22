@@ -2,15 +2,19 @@
 
 import threading
 import time
+
 import pytest
+
 from engine.errors import Cancelled, SylvaError, SylvaErrorCode
 from engine.jobs import MAX_HISTORY, JobManager
+
 
 @pytest.fixture
 def jobs():
     manager = JobManager()
     yield manager
     manager.shutdown(timeout=5)
+
 
 def gate():
     """A job function that waits until released; returns ``(func, started, release)``."""
@@ -24,6 +28,7 @@ def gate():
         return "finished"
 
     return func, started, release
+
 
 class TestRunning:
     def test_a_job_runs_and_reports(self, jobs):
@@ -48,6 +53,7 @@ class TestRunning:
     def test_only_one_job_runs_at_a_time_and_in_order(self, jobs):
         running, peak, order = [0], [0], []
         lock = threading.Lock()
+
         def work(name):
             def run(job):
                 with lock:
@@ -57,6 +63,7 @@ class TestRunning:
                 order.append(name)
                 with lock:
                     running[0] -= 1
+
             return run
 
         submitted = [jobs.submit("process", work(i)) for i in range(5)]
@@ -88,6 +95,7 @@ class TestRunning:
 
     def test_progress_never_decreases(self, jobs):
         seen = []
+
         def work(job):
             for value in (0.5, 0.3, 0.8, 0.1):
                 job.update(progress=value)
@@ -95,6 +103,7 @@ class TestRunning:
 
         jobs.submit("process", work).wait(5)
         assert seen == [0.5, 0.5, 0.8, 0.8]
+
 
 class TestCancelling:
     def test_cancelling_a_queued_job_is_instant_and_it_never_runs(self, jobs):
@@ -146,6 +155,7 @@ class TestCancelling:
         first.wait(5)
         assert second.wait(5) and second.status == "cancelled" and ran == []
 
+
 class TestQuerying:
     def test_queue_positions(self, jobs):
         func, started, release = gate()
@@ -194,6 +204,7 @@ class TestQuerying:
         assert len(jobs.list()) <= MAX_HISTORY + 1
         assert jobs.get(extra.id) is extra and jobs.get(made[0].id) is None
 
+
 class TestIdleHook:
     def test_called_once_the_queue_drains(self):
         calls = []
@@ -209,7 +220,7 @@ class TestIdleHook:
                 if calls:
                     break
                 time.sleep(0.01)
-            assert len(calls) == 1  
+            assert len(calls) == 1
             assert first.status == "done"
         finally:
             manager.shutdown(5)
@@ -221,6 +232,7 @@ class TestIdleHook:
             assert manager.submit("process", lambda j: "ok").wait(5)
         finally:
             manager.shutdown(5)
+
 
 class TestShutdown:
     def test_everything_is_cancelled_and_new_jobs_are_refused(self):

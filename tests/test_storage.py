@@ -2,17 +2,21 @@
 
 import sqlite3
 import threading
+
 import pytest
+
 from engine.errors import SylvaError, SylvaErrorCode
 from engine.storage import files
 from engine.storage.db import Database
 from engine.storage.search import search_transcripts
 from tests.helpers import make_speechlike, write_wav
 
+
 def add(db, rec_id="rec1", **extra):
     row = {"id": rec_id, "duration_seconds": 10, "raw_audio_path": f"{rec_id}.wav", "sample_rate": 16000}
     row.update(extra)
     return db.add_recording(row)
+
 
 class TestRecordings:
     def test_round_trip(self, database):
@@ -82,6 +86,7 @@ class TestRecordings:
         assert database.get_recording("p")["status"] == "failed"
         assert "interrupted" in database.get_recording("p")["error"].lower()
         assert database.get_recording("q")["status"] == "recorded"
+
 
 class TestTranscripts:
     def test_tiers_segments_and_annotations(self, database):
@@ -165,6 +170,7 @@ class TestTranscripts:
                 add(database, "y")
         assert database.count_recordings() == 2
 
+
 class TestDelete:
     def test_delete_cascades_and_returns_the_row(self, database):
         add(database, processed_audio_path="p.wav")
@@ -198,6 +204,7 @@ class TestDelete:
         database.tag_recording("a", "only-a")
         database.delete_recording("a")
         assert database.list_tags() == ["shared"]
+
 
 class TestTags:
     def test_tagging_is_idempotent_and_listed_sorted(self, database):
@@ -253,6 +260,7 @@ class TestSettings:
         database.set_many_settings({"a": 1, "b": True, "c": "ü"})
         assert database.get_all_settings() == {"a": "1", "b": "True", "c": "ü"}
 
+
 class TestStatistics:
     def test_empty_database(self, database):
         stats = database.statistics()
@@ -296,6 +304,7 @@ class TestStatistics:
         assert database.statistics()["top_words"][0]["word"] == "banana"
         database.add_transcript("rec1", "cherry cherry cherry", [], "m", "en", "clean")
         assert database.statistics()["top_words"][0]["word"] == "cherry"
+
 
 class TestSchemaAndMigration:
     def test_user_version_and_pragmas(self, database):
@@ -357,6 +366,7 @@ class TestSchemaAndMigration:
         assert database.rebuild_search_index() == 1
         assert len(search_transcripts(database.connection, "rebuild")) == 1
 
+
 class TestDamagedDatabase:
     def test_a_garbage_file_is_set_aside_and_a_fresh_database_is_created(self, tmp_path):
         path = tmp_path / "db" / "app.db"
@@ -376,9 +386,11 @@ class TestDamagedDatabase:
         assert warning is None
         db.close()
 
+
 class TestConcurrency:
     def test_many_threads_can_write_and_read(self, database):
         errors = []
+
         def worker(index):
             try:
                 for item in range(20):
@@ -387,7 +399,7 @@ class TestConcurrency:
                     database.add_transcript(rec_id, f"thread {index} item {item}", [], "m", "en", "clean")
                     database.list_recordings(limit=5)
                     search_transcripts_locked(database, "thread")
-            except Exception as error: 
+            except Exception as error:
                 errors.append(error)
 
         def search_transcripts_locked(db, query):
@@ -401,6 +413,7 @@ class TestConcurrency:
             thread.join(30)
         assert errors == []
         assert database.count_recordings() == 120
+
 
 class TestAudioFileHelpers:
     def test_resolve_finds_moved_files(self, tmp_path):
@@ -430,6 +443,7 @@ class TestAudioFileHelpers:
         folder.mkdir()
         assert files.is_inside(folder / "a.wav", folder)
         assert not files.is_inside(folder / ".." / "a.wav", folder)
+
 
 class TestBackups:
     def populate(self, config, database):

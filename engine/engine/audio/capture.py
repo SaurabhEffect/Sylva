@@ -1,6 +1,7 @@
 """Microphone recording and audio-file import."""
 
 from __future__ import annotations
+
 import logging
 import math
 import queue
@@ -11,6 +12,7 @@ import uuid
 import wave
 from datetime import UTC, datetime
 from pathlib import Path
+
 import numpy as np
 
 from engine.audio.preprocess import SUPPORTED_EXTENSIONS, probe_audio
@@ -176,8 +178,8 @@ class AudioCapture:
             native = int(info.get("default_samplerate") or 0)
             if native and native not in attempts:
                 attempts.append(native)
-        except Exception:  # noqa: BLE001 - invalid device index etc. is reported below
-            pass
+        except Exception as error:
+            logger.debug("Could not query the input device: %s", error)
         last: BaseException | None = None
         for rate in attempts:
             try:
@@ -232,12 +234,12 @@ class AudioCapture:
         if stream is not None:
             try:
                 stream.stop()
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as error:
+                logger.debug("Could not stop the audio stream: %s", error)
             try:
                 stream.close()
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as error:
+                logger.debug("Could not close the audio stream: %s", error)
 
     def _finish_writer(self) -> None:
         self._abort_stream()

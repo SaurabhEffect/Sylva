@@ -1,11 +1,11 @@
 //! Test the bridge with a controllable fake engine and, when available, the real engine.
 
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use serde_json::{json, Value};
 use sylva_lib::bridge::{BridgeError, Engine, Limits};
 use sylva_lib::launch::{self, LaunchSpec};
 const SECOND: Duration = Duration::from_secs(1);
@@ -76,9 +76,7 @@ async fn ping(engine: &Engine) -> u64 {
 
 fn alive(pid: u64) -> bool {
     if cfg!(windows) {
-        let output = Command::new("tasklist")
-            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
-            .output();
+        let output = Command::new("tasklist").args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"]).output();
         return output
             .map(|output| {
                 String::from_utf8_lossy(&output.stdout)

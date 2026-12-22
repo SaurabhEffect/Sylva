@@ -1,10 +1,13 @@
 """Voice activity detection using short-time energy."""
 
 from __future__ import annotations
+
 import wave
 from collections.abc import Callable, Iterable
 from pathlib import Path
+
 import numpy as np
+
 from engine.audio.wavio import SAMPLE_RATE, iter_pcm16
 
 FRAME_MS = 30

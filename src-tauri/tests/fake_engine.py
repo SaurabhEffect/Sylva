@@ -8,15 +8,18 @@ import time
 
 write_lock = threading.Lock()
 
+
 def send(message):
     line = json.dumps(message, ensure_ascii=True)
     with write_lock:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
 
+
 def log(text):
     sys.stderr.write(text + "\n")
     sys.stderr.flush()
+
 
 def handle(request):
     command = request.get("command")
@@ -59,6 +62,7 @@ def handle(request):
     else:
         send({"id": identifier, "ok": False, "error": "unknown command", "error_code": "UNKNOWN_COMMAND"})
 
+
 def main():
     if os.environ.get("FAKE_DIE_BEFORE_READY"):
         log("cannot start: something is missing")
@@ -81,6 +85,7 @@ def main():
             continue
         threading.Thread(target=handle, args=(request,), daemon=True).start()
     log("stdin closed, leaving")
+
 
 if __name__ == "__main__":
     main()

@@ -6,7 +6,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
 import pytest
+
 from engine import __version__, profiling
 from engine.config import Config
 from engine.errors import SylvaError, SylvaErrorCode
@@ -14,8 +16,10 @@ from tests.helpers import install_fake_model, make_speechlike, write_wav
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
 def leftovers() -> set[str]:
     return {name for name in os.listdir(tempfile.gettempdir()) if name.startswith("sylva-profile-")}
+
 
 class TestProfile:
     def test_audio_side_only_needs_no_model(self):
@@ -76,6 +80,7 @@ class TestProfile:
         report = profiling.profile(None, synthetic_seconds=12, model="tiny")
         assert report["transcript"]["segments"] >= 1
 
+
 class TestCommandLine:
     def test_no_model_run_prints_a_readable_summary_and_can_save_json(self, tmp_path, capsys):
         output = tmp_path / "report.json"
@@ -119,6 +124,7 @@ class TestCommandLine:
         assert done.returncode == 0, done.stderr
         assert "Sylva " + __version__ in done.stdout
 
+
 class TestPeakSampler:
     def test_it_sees_memory_that_was_allocated_while_it_ran(self):
         with profiling.PeakSampler(interval=0.01) as sampler:
@@ -126,6 +132,7 @@ class TestPeakSampler:
             for index in range(0, len(block), 4096):
                 block[index] = 1  # touch every page so it becomes resident
             import time
+
             time.sleep(0.15)
             del block
         assert sampler.peak - profiling.current_rss_mb() > 60

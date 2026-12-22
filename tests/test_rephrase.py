@@ -2,12 +2,14 @@
 
 import sys
 import types
+
 import pytest
 
 from engine.errors import Cancelled, NotAvailableError, SylvaError, SylvaErrorCode
 from engine.rephrase import llm_runner
 from engine.rephrase.llm_runner import LocalRephraser, acceptable_rewrite, split_for_model
 from engine.rephrase.polish import collapse_repeats, join_paragraphs, paragraphs, polish_text, tidy_spacing
+
 
 class TestCollapseRepeats:
     @pytest.mark.parametrize(
@@ -30,6 +32,7 @@ class TestCollapseRepeats:
     def test_emphatic_repeats_survive(self, text):
         assert collapse_repeats(text) == text
 
+
 class TestSpacing:
     @pytest.mark.parametrize(
         "text,expected",
@@ -48,6 +51,7 @@ class TestSpacing:
 
     def test_decomposed_devanagari_is_normalised(self):
         assert tidy_spacing("é") == "é"
+
 
 class TestPolish:
     @pytest.mark.parametrize(
@@ -78,6 +82,7 @@ class TestPolish:
 
     def test_no_capitalisation_of_devanagari_or_digits(self):
         assert polish_text("123 लोग आए") == "123 लोग आए।"
+
 
 class TestParagraphs:
     def seg(self, start, end, text, confidence=-0.2):
@@ -116,6 +121,7 @@ class TestParagraphs:
 def llama(monkeypatch):
     """A fake ``llama_cpp``; set ``llama.replies`` to a function of the paragraph text."""
     module = types.ModuleType("llama_cpp")
+
     class Llama:
         instances: list = []
 
@@ -139,14 +145,17 @@ def llama(monkeypatch):
     monkeypatch.setitem(sys.modules, "llama_cpp", module)
     return module
 
+
 @pytest.fixture
 def gguf(tmp_path):
     path = tmp_path / "tiny-model.gguf"
     path.write_bytes(b"GGUF")
     return path
 
+
 def segs(*texts):
     return [{"start": i * 10.0, "end": i * 10.0 + 5, "text": text, "confidence": -0.2} for i, text in enumerate(texts)]
+
 
 class TestWithoutAModel:
     def test_it_is_just_the_polish(self, llama):
@@ -158,6 +167,7 @@ class TestWithoutAModel:
 
     def test_legacy_string_api(self):
         assert LocalRephraser().rephrase("hello hello\n\nthe the end") == "Hello hello.\n\nThe end."
+
 
 class TestWithAModel:
     def test_paragraphs_are_rewritten(self, llama, gguf):
@@ -195,8 +205,8 @@ class TestWithAModel:
         "bad_reply",
         [
             "ok",
-            "hello there my friend " * 6,  
-            "नमस्ते मेरे दोस्त कैसे हो आप",  
+            "hello there my friend " * 6,
+            "नमस्ते मेरे दोस्त कैसे हो आप",
         ],
     )
     def test_unreliable_rewrites_are_discarded_with_a_warning(self, llama, gguf, bad_reply):
@@ -274,6 +284,7 @@ class TestWithAModel:
         )
         assert len(llama.Llama.instances) == 1
         assert not rephraser.loaded
+
 
 class TestHelpers:
     def test_acceptable_rewrite(self):

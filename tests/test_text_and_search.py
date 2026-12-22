@@ -1,11 +1,14 @@
 """Tests for Unicode word handling and full-text search, including the Hindi issues that prompted them."""
 
 import pytest
+
 from engine.storage.search import _normalise_query, search_transcripts
 from engine.text import TOKEN_RE, WORD_RE, fts_tokenize_option, has_word_character
 
+
 def words(text):
     return [m.group(0) for m in WORD_RE.finditer(text)]
+
 
 class TestTokenizing:
     def test_devanagari_words_keep_their_vowel_signs(self):
@@ -31,6 +34,7 @@ class TestTokenizing:
         assert option.startswith("unicode61")
         assert "tokenchars" in option
 
+
 @pytest.fixture
 def library(database):
     def add(recording_id, text, tier="clean"):
@@ -42,8 +46,10 @@ def library(database):
     add("r3", "the weather is sunny today, main office ja raha hoon")
     return database
 
+
 def found(database, query, **kwargs):
     return {row["recording_id"] for row in search_transcripts(database.connection, query, **kwargs)}
+
 
 class TestHindiSearch:
     def test_finds_exact_hindi_word(self, library):
@@ -73,6 +79,7 @@ class TestHindiSearch:
         assert "<script>" not in snippet
         assert "&lt;script&gt;" in snippet
 
+
 class TestQueryNormalisation:
     @pytest.mark.parametrize(
         "query",
@@ -92,6 +99,7 @@ class TestQueryNormalisation:
     def test_phrase_search(self, library):
         assert found(library, '"main office"') == {"r3"}
         assert found(library, '"office main"') == set()
+
 
 class TestFilters:
     def test_tier_filter(self, database):
@@ -122,6 +130,7 @@ class TestFilters:
             database.add_recording({"id": rid, "raw_audio_path": "x.wav", "duration_seconds": 1})
             database.add_transcript(rid, "ordering test", [], "m", "en", "clean")
         assert search_transcripts(database.connection, "ordering")[0]["recording_id"] == "new"
+
 
 def test_rebuild_search_index_after_corruption(library):
     library.connection.execute("INSERT INTO transcript_search(transcript_search) VALUES('delete-all')")

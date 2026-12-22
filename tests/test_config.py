@@ -1,8 +1,11 @@
 """Settings: validation, persistence and the low-RAM derived values."""
 
 import sqlite3
+
 import pytest
+
 from engine.config import DEFAULTS, Config, validate_setting
+
 
 class TestDefaults:
     def test_defaults_round_trip(self):
@@ -28,6 +31,7 @@ class TestDefaults:
     def test_constructing_a_config_creates_nothing(self, tmp_path):
         Config(tmp_path / "nothing")
         assert not (tmp_path / "nothing").exists()
+
 
 class TestValidation:
     @pytest.mark.parametrize(
@@ -93,6 +97,7 @@ class TestValidation:
         config.apply({"model_path": "Systran/faster-whisper-small"}, strict=True)
         assert config.model_path == "Systran/faster-whisper-small"
 
+
 class TestPersistence:
     def test_save_and_load_through_the_database(self, database):
         config = Config()
@@ -118,6 +123,7 @@ class TestPersistence:
         config = Config()
         config.load_from_db(database)
         assert config.beam_size == 5 and config.model_size == "base"
+
 
 class TestLowRamDerivedValues:
     def test_memory_saver_uses_small_windows_greedy_decoding_and_unloads(self):

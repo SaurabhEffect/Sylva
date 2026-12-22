@@ -3,6 +3,7 @@
 import sys
 import types
 from pathlib import Path
+
 import pytest
 
 from engine import models as models_module
@@ -10,14 +11,17 @@ from engine.errors import SylvaError, SylvaErrorCode
 from engine.models import ASR_MODELS, LLM_MODELS, ModelManager
 from tests.helpers import install_fake_model
 
+
 @pytest.fixture
 def manager(tmp_path):
     return ModelManager(tmp_path / "models")
+
 
 @pytest.fixture
 def fake_hub(monkeypatch):
     module = types.ModuleType("huggingface_hub")
     module.calls = []
+
     def hf_hub_download(repo_id, filename, local_dir=None, **kwargs):
         module.calls.append((repo_id, filename, local_dir))
         target = Path(local_dir) / filename
@@ -28,6 +32,7 @@ def fake_hub(monkeypatch):
     module.hf_hub_download = hf_hub_download
     monkeypatch.setitem(sys.modules, "huggingface_hub", module)
     return module
+
 
 class TestRegistry:
     def test_asr_models_have_what_the_ui_shows(self):
@@ -43,6 +48,7 @@ class TestRegistry:
     def test_the_hindi_caveat_is_in_the_small_model_descriptions(self):
         assert "Hindi" in LLM_MODELS["qwen2.5-0.5b"]["description"]
         assert "4 GB" in LLM_MODELS["qwen2.5-1.5b"]["description"]
+
 
 class TestWhisperModels:
     def test_nothing_is_installed_at_first(self, manager, fake_whisper):
@@ -125,6 +131,7 @@ class TestWhisperModels:
             assert (precious / "file").exists()
         assert manager.models_dir.parent.exists()
 
+
 class TestLanguageModels:
     def test_paths(self, manager):
         assert manager.llm_path("qwen2.5-0.5b") is None
@@ -173,6 +180,7 @@ class TestLanguageModels:
         manager.download_llm("qwen2.5-0.5b")
         assert manager.delete("qwen2.5-0.5b") > 0
         assert not manager.is_llm_installed("qwen2.5-0.5b")
+
 
 class TestListing:
     def test_listing_marks_installed_selected_and_downloadable(self, manager, fake_whisper, fake_hub):

@@ -22,6 +22,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
 from engine import PROTOCOL_VERSION, __version__, deps
 from engine.asr.engine import ASREngine
 from engine.audio.capture import AudioCapture, recover_orphans
@@ -121,7 +122,7 @@ def setup_logging(logs_dir: Path, level: str | None = None) -> None:
         root.addHandler(file_handler)
     except OSError as error:
         root.warning("Cannot write the log file: %s", error)
-    root._sylva_configured = True
+    root.__dict__["_sylva_configured"] = True
 
 
 def _json_safe(value: Any) -> Any:
@@ -163,7 +164,7 @@ class _Upload:
         self.size = size
         self.received = 0
         self.created = time.monotonic()
-        self.handle = open(path, "wb")
+        self.handle = open(path, "wb")  # noqa: SIM115
         self.lock = threading.Lock()
 
     def close(self) -> None:
@@ -261,7 +262,7 @@ class IPCServer:
                 unload = getattr(self.asr, "unload_if_idle", None)
                 if seconds > 0 and callable(unload) and not self.jobs.busy:
                     unload(seconds)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("idle unload failed")
 
     def handle_request(self, line: str) -> str:
@@ -323,7 +324,7 @@ class IPCServer:
                 **payload,
                 "details": payload.get("details") or {},
             }
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             logger.error("%s crashed:\n%s", command, traceback.format_exc())
             translated = translate_exception(error, default=SylvaErrorCode.INTERNAL_ERROR)
             payload = translated.to_dict()
@@ -1028,7 +1029,7 @@ class IPCServer:
             result = self.database.statistics()
         except SylvaError:
             raise
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             raise SylvaError(
                 SylvaErrorCode.STATISTICS_FAILED,
                 f"Could not compute statistics: {error}",
@@ -1073,7 +1074,7 @@ class IPCServer:
         if changed:
             try:
                 self.config.save_to_db(self.database)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 raise translate_exception(error, default=SylvaErrorCode.STORAGE_FAILED) from error
             self.config.ensure_directories()
             self._configure_asr_if_idle()

@@ -1,7 +1,9 @@
 """Split recordings into transcription windows without cutting words."""
 
 from __future__ import annotations
+
 from collections.abc import Sequence
+
 import numpy as np
 
 MAX_GAP_IN_WINDOW_S = 4.0

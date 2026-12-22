@@ -1,8 +1,10 @@
 """Format transcripts into readable paragraphs without loading a model."""
 
 from __future__ import annotations
+
 import re
 from collections.abc import Iterable
+
 from engine.text import TOKEN_RE, WORD_CLASS, nfc
 
 PARAGRAPH_GAP_S = 2.0

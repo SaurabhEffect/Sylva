@@ -1,6 +1,7 @@
 """Measure transcription time and resident memory on this machine."""
 
 from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -11,6 +12,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
 from engine import __version__
 
 
@@ -22,8 +24,11 @@ def current_rss_mb() -> float:
         return psutil.Process().memory_info().rss / (1024 * 1024)
     except ImportError:
         try:
+            sysconf = getattr(os, "sysconf", None)
+            if sysconf is None:
+                return 0.0
             with open("/proc/self/statm") as handle:
-                return int(handle.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
+                return int(handle.read().split()[1]) * sysconf("SC_PAGE_SIZE") / (1024 * 1024)
         except (OSError, ValueError, IndexError, AttributeError):
             return 0.0
 
@@ -54,6 +59,7 @@ class PeakSampler:
 def _synthetic_wav(path: Path, seconds: int) -> None:
     """Speech-like noise bursts with pauses, so the audio side has something to do."""
     import numpy as np
+
     from engine.audio.wavio import SAMPLE_RATE, write_wav
 
     rng = np.random.default_rng(0)
@@ -215,9 +221,14 @@ def _profile(
     try:
         import resource
 
-        peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        report["rss_mb"]["os_reported_peak"] = round(peak_kb / (1024 if sys.platform != "darwin" else 1024 * 1024), 1)
-    except (ImportError, AttributeError):
+        getrusage = getattr(resource, "getrusage", None)
+        who = getattr(resource, "RUSAGE_SELF", None)
+        if getrusage is not None and who is not None:
+            peak_kb = getrusage(who).ru_maxrss
+            report["rss_mb"]["os_reported_peak"] = round(
+                peak_kb / (1024 if sys.platform != "darwin" else 1024 * 1024), 1
+            )
+    except ImportError:
         pass
     return report
 

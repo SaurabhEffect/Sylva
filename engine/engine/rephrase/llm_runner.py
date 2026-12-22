@@ -1,10 +1,13 @@
 """The "rephrased" tier: readable paragraphs, optionally rewritten by a small local LLM."""
 
 from __future__ import annotations
+
 import logging
 import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
+
 from engine.errors import Cancelled, NotAvailableError, SylvaError, SylvaErrorCode
 from engine.memory_saver import release_memory
 from engine.rephrase.polish import join_paragraphs, paragraphs, polish_text
@@ -90,7 +93,7 @@ class LocalRephraser:
         self.n_threads = n_threads
         self.n_ctx = n_ctx
         self.keep_loaded = keep_loaded
-        self._llm = None
+        self._llm: Any = None
         self._loaded_path: str | None = None
         self.last_warnings: list[str] = []
 

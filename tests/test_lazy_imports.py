@@ -8,6 +8,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+
 import pytest
 
 from engine.config import Config
@@ -26,6 +27,7 @@ HEAVY = (
     "httpx",
     "ssl",
 )
+
 
 def loaded_after(script: str, tmp_path: Path) -> list[str]:
     """Run ``script`` in a clean interpreter; it prints a JSON list of the heavy modules that got loaded."""
@@ -53,6 +55,7 @@ def loaded_after(script: str, tmp_path: Path) -> list[str]:
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout.strip().splitlines()[-1])
+
 
 class TestNothingHeavyAtStartUp:
     def test_importing_the_engine_and_creating_the_server(self, tmp_path):
@@ -104,6 +107,7 @@ class TestNothingHeavyAtStartUp:
         )
         assert loaded == [], f"loaded while only saving audio: {loaded}"
 
+
 class TestLookingForModelsReadsTheFolder:
     def test_model_manager_never_imports_the_whisper_stack(self, tmp_path):
         install_fake_model(tmp_path / "models", "small")
@@ -139,6 +143,7 @@ class TestLookingForModelsReadsTheFolder:
             tmp_path,
         )
         assert loaded == []
+
 
 class TestSnapshotLookup:
     """The Hugging Face cache layout, read without Hugging Face."""

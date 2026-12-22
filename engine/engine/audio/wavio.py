@@ -1,11 +1,13 @@
 """Streaming helpers for canonical 16 kHz mono WAV files."""
 
 from __future__ import annotations
+
 import struct
 import wave
 from collections.abc import Iterator
 from pathlib import Path
 from typing import BinaryIO
+
 import numpy as np
 
 SAMPLE_RATE = 16000

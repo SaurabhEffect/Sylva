@@ -1,6 +1,7 @@
 """SQLite access layer for recordings and transcripts."""
 
 from __future__ import annotations
+
 import contextlib
 import functools
 import json
@@ -12,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
 from engine.analysis.stopwords import STOP_WORDS
 from engine.text import TOKEN_RE, fts_tokenize_option, nfc, sql_quote
 

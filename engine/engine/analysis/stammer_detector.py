@@ -1,7 +1,9 @@
 """Detect repeated words, stuttered starts, and long pauses."""
 
 from __future__ import annotations
+
 import re
+
 from engine.analysis.filler_detector import _span_ms, _Tok, _tokens
 
 TYPE_REPETITION = "repetition"

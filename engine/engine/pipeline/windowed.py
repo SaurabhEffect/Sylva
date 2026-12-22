@@ -1,10 +1,12 @@
 """Transcribe long recordings in bounded windows."""
 
 from __future__ import annotations
+
 import logging
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+
 from engine.audio.chunking import plan_windows
 from engine.audio.vad import detect_speech
 from engine.audio.wavio import read_window, write_wav

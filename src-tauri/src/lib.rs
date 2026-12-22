@@ -3,9 +3,9 @@
 pub mod bridge;
 mod commands;
 pub mod launch;
+use crate::bridge::Engine;
 use std::time::Duration;
 use tauri::Manager;
-use crate::bridge::Engine;
 
 pub fn run() {
     let data_root = launch::resolve_data_root();

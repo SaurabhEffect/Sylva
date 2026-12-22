@@ -1,9 +1,11 @@
 """Generate Sylva app icons in ``src-tauri/icons/``. Requires Pillow."""
 
 from __future__ import annotations
+
 import math
 import sys
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 SIZE = 1024
@@ -13,6 +15,7 @@ FOREST_TOP = (22, 101, 52)
 FOREST_BOTTOM = (6, 51, 30)
 LEAF = (220, 252, 231)
 BARS = (21, 94, 56)
+
 
 def gradient(size: int) -> Image.Image:
     """A soft top-to-bottom green."""
@@ -25,13 +28,17 @@ def gradient(size: int) -> Image.Image:
             pixels[x, y] = colour
     return base
 
+
 def _lens(size: int, half_length: float, half_width: float):
     """The outline of a leaf lying along the x axis: y_top(x), as a function of x (all in canvas units)."""
     radius = (half_length**2 + half_width**2) / (2 * half_width)
     offset = radius - half_width
+
     def top(x: float) -> float:
         return max(0.0, math.sqrt(max(radius**2 - x**2, 0.0)) - offset)
+
     return top
+
 
 def draw_leaf_layer(size: int) -> Image.Image:
     """Leaf, stem and audio bars, drawn lying flat and then turned so the tip points to the upper right."""
@@ -70,6 +77,7 @@ def draw_leaf_layer(size: int) -> Image.Image:
     shifted.paste(layer, (int(0.035 * big), int(0.03 * big)))
     return shifted.resize((size, size), Image.LANCZOS)
 
+
 def rounded_square(size: int, radius_ratio: float = 0.225) -> Image.Image:
     scale = 4
     big = size * scale
@@ -77,12 +85,14 @@ def rounded_square(size: int, radius_ratio: float = 0.225) -> Image.Image:
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * radius_ratio), fill=255)
     return mask.resize((size, size), Image.LANCZOS)
 
+
 def draw_icon(size: int = SIZE) -> Image.Image:
     background = gradient(size).convert("RGBA")
     background.alpha_composite(draw_leaf_layer(size))
     icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     icon.paste(background, (0, 0), rounded_square(size))
     return icon
+
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
@@ -95,6 +105,7 @@ def main() -> int:
     master.save(OUT / "icon.icns")
     print("wrote", ", ".join(sorted(path.name for path in OUT.iterdir())))
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

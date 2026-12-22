@@ -9,11 +9,14 @@ import threading
 import time
 import uuid
 from pathlib import Path
+
 import pytest
+
 from engine import PROTOCOL_VERSION, __version__, ipc_server
 from engine.ipc_server import IPCServer
 from tests.conftest import BlockingASR, FakeWindowASR, Rpc, error_of, import_and_process, upload
 from tests.helpers import EncoderUnavailable, encode_audio, install_fake_model, make_speechlike
+
 
 class TestProtocol:
     def test_ping(self, rpc):
@@ -76,6 +79,7 @@ class TestProtocol:
         assert error_of(rpc, "list_recordings", limit="many")["details"]["field"] == "limit"
         assert error_of(rpc, "process", recording_id="x" * 5000)["details"]["field"] == "recording_id"
 
+
 class TestInfo:
     def test_info(self, rpc, data_root):
         info = rpc("get_info")
@@ -131,6 +135,7 @@ class TestInfo:
     def test_unload_models(self, rpc, fake_asr):
         result = rpc("unload_models")
         assert result["freed_mb"] >= 0 and fake_asr.unloads >= 1
+
 
 class TestImport:
     def test_chunked_upload_then_processing(self, rpc, speech_wav):
@@ -263,6 +268,7 @@ class TestImport:
         make_server()
         assert list(leftovers.iterdir()) == []
 
+
 class TestWithoutAModel:
     """The real ASR wrapper with no Whisper model on disk: nothing is downloaded, nothing is lost."""
 
@@ -306,6 +312,7 @@ class TestWithoutAModel:
         recording_id = upload(rpc, speech_wav, process=False)["recording"]["id"]
         answer = error_of(rpc, "process", recording_id=recording_id)
         assert answer["error_code"] == "NOT_AVAILABLE" and "engine[asr]" in answer["details"]["install"]
+
 
 class TestRecording:
     def test_record_and_stop(self, rpc, fake_sounddevice):
@@ -363,6 +370,7 @@ class TestRecording:
         )
         assert error_of(rpc, "delete_recording", recording_id=started["id"])["error_code"] == "BUSY"
         rpc("cancel_recording")
+
 
 class TestLibrary:
     def test_every_view_of_a_recording_carries_the_same_preview(self, rpc, speech_wav):
@@ -453,6 +461,7 @@ class TestLibrary:
         assert stats["top_words"] and stats["filler_frequency"][0]["text"] == "um"
         assert "free_bytes" in stats["storage"]
 
+
 class TestSearch:
     def test_hindi_english_and_prefix(self, rpc, speech_wav):
         import_and_process(rpc, speech_wav)
@@ -498,6 +507,7 @@ class TestSearch:
 
     def test_empty_query_is_an_empty_result(self, rpc):
         assert rpc("search", query="")["items"] == [] and rpc("search")["items"] == []
+
 
 class TestJobs:
     def test_process_and_wait(self, rpc, speech_wav):
@@ -565,6 +575,7 @@ class TestJobs:
         class Exploding(FakeWindowASR):
             def transcribe_array(self, *args, **kwargs):
                 from engine.errors import SylvaError, SylvaErrorCode
+
                 raise SylvaError(
                     SylvaErrorCode.OUT_OF_MEMORY, "ran out of memory", {"recommendation": "use_smaller_model"}
                 )
@@ -618,6 +629,7 @@ class TestJobs:
         assert rpc("list_recordings")["total"] == 0
         assert list((data_root / "db").glob("app.db.corrupt-*"))
 
+
 class TestSettings:
     def test_get_settings(self, rpc):
         payload = rpc("get_settings")
@@ -661,6 +673,7 @@ class TestSettings:
         recording_id = upload(rpc, speech_wav, process=False)["recording"]["id"]
         rpc("process", recording_id=recording_id, wait=True)
         assert fake_asr.calls[0]["language"] == "en" and fake_asr.calls[0]["prompt"] == "Sylva"
+
 
 class TestModels:
     def test_listing(self, rpc, fake_whisper):
@@ -745,6 +758,7 @@ class TestModels:
         assert error_of(rpc, "delete_model", name="tiny")["error_code"] == "BUSY"
         asr.release.set()
 
+
 class TestBackups:
     def test_database_backup_and_listing(self, rpc, speech_wav):
         import_and_process(rpc, speech_wav)
@@ -806,6 +820,7 @@ class TestBackups:
         rpc("start_recording")
         assert error_of(rpc, "restore_backup", name=name)["error_code"] == "BUSY"
         rpc("cancel_recording")
+
 
 class TestServe:
     def run(self, data_root, lines, fake_asr):

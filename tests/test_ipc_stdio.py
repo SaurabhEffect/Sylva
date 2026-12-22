@@ -14,17 +14,22 @@ import threading
 import time
 import uuid
 from pathlib import Path
+
 import pytest
+
 from tests.helpers import make_speechlike, write_wav
 
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.integration
 
+
 class EngineReplyError(AssertionError):
     pass
 
+
 class Engine:
     """A running engine process, spoken to the way the shell does."""
+
     def __init__(self, data_root: Path, argv=None, extra_env=None):
         cwd = data_root.parent / "elsewhere"  # nothing may depend on the working directory
         cwd.mkdir(parents=True, exist_ok=True)
@@ -142,6 +147,7 @@ class Engine:
             )
         return self("import_audio_finish", upload_id=begin["upload_id"], **params)
 
+
 @pytest.fixture
 def start_engine(tmp_path):
     started: list[Engine] = []
@@ -155,9 +161,11 @@ def start_engine(tmp_path):
     for engine in started:
         engine.kill()
 
+
 @pytest.fixture
 def speech(tmp_path):
     return write_wav(tmp_path / "talk.wav", make_speechlike(8))
+
 
 class TestCommandLine:
     def run(self, *args):
@@ -176,6 +184,7 @@ class TestCommandLine:
     def test_help_names_the_data_folder_variable(self):
         done = self.run("--help")
         assert done.returncode == 0 and "SYLVA_DATA_ROOT" in done.stdout
+
 
 class TestLifecycle:
     def test_announces_itself_before_anything_else(self, start_engine):
@@ -217,6 +226,7 @@ class TestLifecycle:
         first.wait()
         second = start_engine()
         assert second("get_settings")["settings"]["model_size"] == "base"
+
 
 class TestWireFormat:
     def test_stdout_carries_only_single_line_ascii_json(self, start_engine, speech):
@@ -297,6 +307,7 @@ class TestWireFormat:
         assert engine("ping")["status"] == "pong"
         assert 5 not in engine._by_id
 
+
 class TestWithoutAModel:
     def test_an_import_is_kept_and_nothing_is_downloaded(self, start_engine, speech):
         engine = start_engine()
@@ -324,6 +335,7 @@ class TestWithoutAModel:
         engine = start_engine()
         models = engine("list_models")
         assert models and not any(m["installed"] for m in models if m["kind"] == "asr")
+
 
 class TestHardKill:
     def test_recordings_tags_and_settings_survive_kill_minus_nine(self, start_engine, speech):

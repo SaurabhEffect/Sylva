@@ -1,10 +1,14 @@
 """Small audio helpers shared by the tests (no pytest dependency)."""
 
 from __future__ import annotations
+
 import wave
 from pathlib import Path
+
 import numpy as np
+
 SAMPLE_RATE = 16000
+
 
 def make_speechlike(seconds: float, amplitude: int = 3000, frequency: float = 220.0) -> np.ndarray:
     """A loud, amplitude-modulated tone: counts as "speech" for the energy detector."""
@@ -12,9 +16,11 @@ def make_speechlike(seconds: float, amplitude: int = 3000, frequency: float = 22
     wave_ = amplitude * np.sin(2 * np.pi * frequency * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * t))
     return wave_.astype("<i2")
 
+
 def make_noise(seconds: float, amplitude: float = 15.0, seed: int = 1) -> np.ndarray:
     rng = np.random.default_rng(seed)
     return rng.normal(0, amplitude, int(SAMPLE_RATE * seconds)).astype("<i2")
+
 
 def write_wav(path: Path, samples: np.ndarray, rate: int = SAMPLE_RATE, channels: int = 1) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -25,12 +31,15 @@ def write_wav(path: Path, samples: np.ndarray, rate: int = SAMPLE_RATE, channels
         handle.writeframes(np.asarray(samples, dtype="<i2").tobytes())
     return path
 
+
 class EncoderUnavailable(Exception):
     """The installed PyAV cannot write this format (builds differ in which encoders they include)."""
+
 
 def encode_audio(path: Path, codec: str, rate: int, seconds: float = 2.0, container: str | None = None) -> Path:
     """Write ``seconds`` of the speech-like tone as a real compressed file (mp3, flac, aac, opus ...) with PyAV."""
     import av
+
     pcm = make_speechlike(seconds)
     count = int(seconds * rate)
     tone = np.interp(np.linspace(0, len(pcm) - 1, count), np.arange(len(pcm)), pcm).astype("<i2")
@@ -61,6 +70,7 @@ def encode_audio(path: Path, codec: str, rate: int, seconds: float = 2.0, contai
         output.close()
     return path
 
+
 import types  # noqa: E402
 
 REPOS = {
@@ -71,14 +81,17 @@ REPOS = {
     "large-v3": "Systran/faster-whisper-large-v3",
 }
 
+
 class FakeSegment:
     def __init__(self, start, end, text, no_speech_prob=0.0, avg_logprob=-0.3):
         self.start, self.end, self.text = start, end, text
         self.no_speech_prob, self.avg_logprob = no_speech_prob, avg_logprob
 
+
 class FakeInfo:
     def __init__(self, language="en", probability=0.97, duration=0.0):
         self.language, self.language_probability, self.duration = language, probability, duration
+
 
 def install_fake_model(models_dir: Path, name: str) -> Path:
     """Create the on-disk layout the Hugging Face cache uses for a downloaded Whisper model."""
@@ -87,6 +100,7 @@ def install_fake_model(models_dir: Path, name: str) -> Path:
     (folder / "model.bin").write_bytes(b"\0" * 1024)
     (folder / "config.json").write_text("{}")
     return folder
+
 
 def make_fake_faster_whisper() -> types.ModuleType:
     """A stand-in module with ``WhisperModel`` and ``utils.download_model`` that records its calls."""
@@ -109,6 +123,7 @@ def make_fake_faster_whisper() -> types.ModuleType:
         (folder / "config.json").write_text("{}")
         module.downloads.append(size_or_id)
         return str(folder)
+
     class WhisperModel:
         instances: list = []
         script = None

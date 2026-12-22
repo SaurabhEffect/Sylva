@@ -11,6 +11,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+
 from engine.errors import Cancelled, SylvaError, SylvaErrorCode, translate_exception
 
 logger = logging.getLogger(__name__)
@@ -202,7 +203,7 @@ class JobManager:
         if job._on_skipped is not None:
             try:
                 job._on_skipped(job)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("on_skipped hook failed for %s", job.id)
 
     def _finish(
@@ -265,7 +266,7 @@ class JobManager:
                     error=error.message,
                     code=error.code.value,
                 )
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 logger.error("Job %s crashed:\n%s", job.id, traceback.format_exc())
                 translated = translate_exception(error, default=SylvaErrorCode.INTERNAL_ERROR)
                 self._finish(

@@ -1,6 +1,7 @@
 """Test the audio-to-transcript pipeline, from windowing and orchestration to retention and cancellation."""
 
 import shutil
+
 import pytest
 
 from engine.errors import Cancelled, SylvaError, SylvaErrorCode
@@ -10,6 +11,7 @@ from engine.pipeline.windowed import ChunkFileAdapter, transcribe_wav
 from engine.rephrase.polish import paragraphs
 from engine.storage.search import search_transcripts
 from tests.helpers import SAMPLE_RATE, FakeInfo, FakeSegment, make_speechlike, write_wav
+
 
 class TestWindowedTranscription:
     def test_windows_offsets_and_text(self, speech_wav, fake_asr):
@@ -86,6 +88,7 @@ class TestWindowedTranscription:
 
             def transcribe_chunk(self, path, language=None):
                 from engine.audio.wavio import wav_info
+
                 Old.received.append(wav_info(path)["duration_seconds"])
                 return {"segments": [{"start": 1.0, "end": 2.0, "text": "old api"}], "language": "en"}
 
@@ -93,6 +96,7 @@ class TestWindowedTranscription:
         assert result["model"] == "tiny"
         assert [s["start"] for s in result["segments"]] == [pytest.approx(1.75, abs=0.1), pytest.approx(43.75, abs=0.1)]
         assert len(Old.received) == 2
+
 
 @pytest.fixture
 def make_recording(config, database):
@@ -110,6 +114,7 @@ def make_recording(config, database):
 @pytest.fixture
 def orchestrator(config, database, fake_asr):
     return Orchestrator(config, database, fake_asr)
+
 
 class TestOrchestrator:
     def test_three_tiers_annotations_and_status(self, config, database, orchestrator, make_recording, speech_wav):
@@ -129,7 +134,7 @@ class TestOrchestrator:
         assert [item["pattern_type"] for item in raw["stammers"]] == [
             "repetition",
             "repetition",
-        ] 
+        ]
         assert rephrased["text"].startswith("Namaste") and rephrased["text"].endswith("।")
         assert [s.get("seg_index", i) for i, s in enumerate(raw["segments"])] == [0, 1]
         assert len(search_transcripts(database.connection, "namaste")) >= 1
@@ -284,6 +289,7 @@ class TestOrchestrator:
         Orchestrator(config, database, fake_asr).process("rec1")
         assert fake_asr.unloads == 0
 
+
 class TestFormatsAndRetention:
     def test_other_formats_are_converted_into_the_processed_folder(
         self, config, database, orchestrator, make_recording, stereo_44k_wav
@@ -294,6 +300,7 @@ class TestFormatsAndRetention:
         processed = database.get_recording("rec1")["processed_audio_path"]
         assert processed != str(raw) and processed.startswith(str(config.processed_audio_dir))
         from engine.audio.wavio import is_canonical
+
         assert is_canonical(processed) and raw.exists()
 
     def test_a_converted_copy_is_reused(self, config, database, orchestrator, make_recording, stereo_44k_wav):
@@ -345,6 +352,7 @@ class TestFormatsAndRetention:
         orch.process("rec1")
         assert database.get_recording("rec1")["status"] == "done"
 
+
 class TestOlderAndCustomComponents:
     def test_whole_file_asr(self, database, config, make_recording, speech_wav):
         class WholeFile:
@@ -360,6 +368,7 @@ class TestOlderAndCustomComponents:
     def test_chunk_asr(self, database, config, make_recording, speech_wav):
         class Chunky:
             model_size = "tiny"
+
             def transcribe_chunk(self, path, language=None):
                 return {"text": "hello", "segments": [{"start": 0.1, "end": 0.9, "text": "hello"}], "language": "en"}
 
@@ -388,6 +397,7 @@ class TestOlderAndCustomComponents:
         self, config, database, fake_asr, make_recording, speech_wav
     ):
         seen = {}
+
         class UsesModel:
             model_path = "/models/x.gguf"
             model_label = "llama.cpp:x.gguf"
@@ -414,6 +424,7 @@ class TestOlderAndCustomComponents:
         make_recording(speech_wav)
         Orchestrator(config, database, fake_asr, rephraser=Legacy()).process("rec1")
         assert database.get_transcripts("rec1")["rephrased"]["text"].startswith("REPHRASED: ")
+
 
 class TestRealEngineEndToEnd:
     """The real ASREngine class (with a pretend faster-whisper) through the whole job."""

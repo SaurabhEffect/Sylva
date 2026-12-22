@@ -2,25 +2,31 @@
 
 import threading
 import time
+
 import numpy as np
 import pytest
+
 from engine.asr.engine import ASREngine
 from engine.config import Config
 from engine.errors import Cancelled, NotAvailableError, SylvaError, SylvaErrorCode
 from engine.models import ModelManager
 from tests.helpers import SAMPLE_RATE, FakeInfo, FakeSegment, install_fake_model, make_speechlike, write_wav
 
+
 @pytest.fixture
 def models(tmp_path):
     return ModelManager(tmp_path / "models")
+
 
 @pytest.fixture
 def engine(models, fake_whisper):
     install_fake_model(models.models_dir, "small")
     return ASREngine("small", models=models, cpu_threads=2, beam_size=1)
 
+
 def audio(seconds=2.0):
     return np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
+
 
 class TestFindingTheModel:
     def test_missing_model_is_reported_with_size_and_never_downloaded(self, models, fake_whisper):
@@ -68,6 +74,7 @@ class TestFindingTheModel:
         assert engine.model_label == "faster-whisper:small"
         engine.transcribe_array(audio())
         assert engine.model_label == "faster-whisper:small"
+
 
 class TestLoading:
     def test_model_is_loaded_lazily_with_low_memory_settings(self, engine, fake_whisper):
@@ -165,6 +172,7 @@ class TestLoading:
         assert asr.model_size == "base" and asr.beam_size == 1 and asr.ram_guard is True
         assert asr.cpu_threads == config.effective_cpu_threads and asr.models is models
 
+
 class TestTranscribingAWindow:
     def test_decoder_settings_for_low_memory(self, engine, fake_whisper):
         engine.transcribe_array(audio(), language="hi", initial_prompt="namaste")
@@ -245,6 +253,7 @@ class TestTranscribingAWindow:
         engine._last_used -= 500
         engine.transcribe_array(audio())
         assert engine.idle_seconds < 5
+
 
 class TestWholeFiles:
     def test_checks_the_package_before_the_file(self, engine, tmp_path, no_faster_whisper):

@@ -1,10 +1,12 @@
 """Convert supported audio files to 16 kHz mono WAV."""
 
 from __future__ import annotations
+
 import logging
 import wave
 from collections.abc import Callable
 from pathlib import Path
+
 import numpy as np
 
 from engine.audio.wavio import SAMPLE_RATE, WavWriter, is_canonical, wav_info
@@ -164,7 +166,7 @@ def _convert_with_av(source: Path, destination: Path, duration: float | None, pr
     av = _require_av()
     try:
         container = av.open(str(source))
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         raise SylvaError(
             SylvaErrorCode.AUDIO_FORMAT_INVALID,
             f"This audio file could not be opened ({error}).",
@@ -201,7 +203,7 @@ def _convert_with_av(source: Path, destination: Path, duration: float | None, pr
                 written += emit(resampler.resample(None))
             except (Cancelled, SylvaError):
                 raise
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 if written == 0:
                     raise SylvaError(
                         SylvaErrorCode.AUDIO_FORMAT_INVALID,

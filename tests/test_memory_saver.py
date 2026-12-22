@@ -1,7 +1,9 @@
 """Low-RAM logic: reading memory, the RAM guard, what the engine plans to do, first-run defaults."""
 
 import sys
+
 import pytest
+
 from engine import memory_saver
 from engine.config import Config
 from engine.memory_saver import (
@@ -15,6 +17,7 @@ from engine.memory_saver import (
     recommended_model_for,
     release_memory,
 )
+
 
 class TestReadingMemory:
     def test_reports_plausible_numbers(self):
@@ -35,6 +38,7 @@ class TestReadingMemory:
 
     def test_release_memory_is_safe(self):
         release_memory()
+
 
 class TestModelSizes:
     @pytest.mark.parametrize(
@@ -59,6 +63,7 @@ class TestModelSizes:
     def test_sizes_grow_with_the_model(self):
         sizes = [model_ram_mb(name) for name in ("tiny", "base", "small", "medium", "large-v3")]
         assert sizes == sorted(sizes) and len(set(sizes)) == 5
+
 
 class TestRamGuard:
     def test_the_requested_model_is_kept_when_it_fits(self):
@@ -131,6 +136,7 @@ class TestPlan:
         config.model_path = "/models/my-whisper"
         plan = plan_runtime(config, self.info(available=100), installed=["tiny"])
         assert plan["model_size_effective"] == "/models/my-whisper" and not plan["model_downgraded"]
+
 
 class TestFirstRun:
     def test_a_small_machine_starts_in_memory_saver_mode(self, database):

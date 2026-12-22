@@ -7,16 +7,21 @@ import subprocess
 import sys
 import types
 from pathlib import Path
+
 import pytest
+
 from engine import deps
+
 ENGINE_DIR = Path(__file__).resolve().parents[1] / "engine"
 
+
 def test_a_component_that_is_not_installed_is_reported_as_such(monkeypatch):
-    monkeypatch.setitem(sys.modules, "llama_cpp", None)  
+    monkeypatch.setitem(sys.modules, "llama_cpp", None)
     report = deps.self_check()
     entry = report["llama-cpp-python"]
-    assert entry["ok"] is False or entry["ok"] is None  
+    assert entry["ok"] is False or entry["ok"] is None
     assert "error" in entry
+
 
 def test_missing_name_means_not_installed_but_a_missing_dependency_means_broken(monkeypatch):
     def fake_import(name, package=None):
@@ -42,6 +47,7 @@ def test_missing_name_means_not_installed_but_a_missing_dependency_means_broken(
     assert report["onnxruntime"]["providers"] == ["CPUExecutionProvider"]
     assert report["huggingface_hub"]["can_download"] is True
 
+
 def test_a_probe_that_fails_marks_the_component_broken(monkeypatch):
     def fake_import(name, package=None):
         def broken(device):
@@ -58,12 +64,15 @@ def test_a_probe_that_fails_marks_the_component_broken(monkeypatch):
     entry = deps.self_check()["ctranslate2"]
     assert entry["ok"] is False and "cannot open shared object" in entry["error"]
 
+
 def run_engine(*args: str) -> subprocess.CompletedProcess:
     import os
+
     env = {**os.environ, "PYTHONPATH": str(ENGINE_DIR), "PYTHONIOENCODING": "utf-8"}
     return subprocess.run(
         [sys.executable, "-m", "engine", *args], capture_output=True, text=True, env=env, timeout=120, check=False
     )
+
 
 def test_the_command_line_flag_prints_json_and_exits_zero_when_nothing_is_broken():
     result = run_engine("--self-check")
@@ -78,9 +87,11 @@ def test_the_command_line_flag_prints_json_and_exits_zero_when_nothing_is_broken
     broken = [name for name, entry in report["components"].items() if entry["ok"] is False]
     assert result.returncode == (1 if broken else 0)
 
+
 def test_help_mentions_the_flag():
     result = run_engine("--help")
     assert result.returncode == 0 and "--self-check" in result.stdout
+
 
 @pytest.mark.parametrize("flag", ["--version", "-V"])
 def test_version_flag(flag):

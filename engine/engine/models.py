@@ -1,12 +1,14 @@
 """Whisper and GGUF model registry, storage, and downloads."""
 
 from __future__ import annotations
+
 import logging
 import os
 import shutil
 import threading
 from collections.abc import Callable
 from pathlib import Path
+
 from engine import deps
 from engine.errors import SylvaError, SylvaErrorCode, free_space_mb, not_found
 from engine.memory_saver import model_ram_mb
@@ -245,7 +247,7 @@ class ModelManager:
                 f"Downloading {name}",
             ):
                 path = download_model(name, cache_dir=self._cache_arg())
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             raise SylvaError(
                 SylvaErrorCode.MODEL_DOWNLOAD_FAILED,
                 f"Could not download the '{name}' model. Check your internet connection and try again. ({error})",
@@ -290,7 +292,7 @@ class ModelManager:
         try:
             with _DirProgress(target, info["size_mb"] * MB, progress, f"Downloading {info['label']}"):
                 path = hf_hub_download(repo_id=info["repo"], filename=info["file"], local_dir=str(target))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             raise SylvaError(
                 SylvaErrorCode.MODEL_DOWNLOAD_FAILED,
                 f"Could not download {info['label']}. Check your internet connection and try again. ({error})",

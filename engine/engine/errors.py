@@ -1,6 +1,7 @@
 """Structured errors translated into stable responses for the UI."""
 
 from __future__ import annotations
+
 import errno
 import functools
 import logging
@@ -180,7 +181,7 @@ def _decorator(code: SylvaErrorCode, context: str) -> Callable[[Callable[..., T]
                 return func(*args, **kwargs)
             except SylvaError:
                 raise
-            except Exception as error:  # noqa: BLE001 - translated, never swallowed
+            except Exception as error:
                 logger.exception("%s error in %s", context, getattr(func, "__name__", func))
                 raise translate_exception(error, default=code, context=context) from error
 
@@ -220,7 +221,7 @@ def load_with_fallback(
         try:
             logger.info("Loading %s", name)
             return name, loader()
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             last_error = error
             logger.warning("Could not load %s: %s", name, error)
     if last_error is None:
@@ -253,7 +254,7 @@ def safe_microphone_init() -> bool:
         import sounddevice as sd
 
         return any(device["max_input_channels"] > 0 for device in sd.query_devices())
-    except Exception as error:  # noqa: BLE001 - ImportError, OSError (no PortAudio), PortAudioError
+    except Exception as error:
         logger.info("Microphone unavailable: %s", error)
         return False
 

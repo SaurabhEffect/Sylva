@@ -1,12 +1,12 @@
 """Unicode helpers for search, analysis, and statistics."""
 
 from __future__ import annotations
+
 import re
 import unicodedata
 
 ZWNJ = "‌"
 ZWJ = "‍"
-
 
 def _combining_marks() -> str:
     """All Mn/Mc/Me code points in the Latin-diacritic and Indic/Arabic blocks."""

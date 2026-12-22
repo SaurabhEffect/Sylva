@@ -71,9 +71,9 @@ def _fallback_memory() -> tuple[float | None, float | None]:
 
             status = Status()
             status.dwLength = ctypes.sizeof(Status)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
             return status.ullTotalPhys / MB, status.ullAvailPhys / MB
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None, None
     try:
         total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / MB

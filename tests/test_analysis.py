@@ -1,15 +1,19 @@
 """Filler-word, stammer and clean-up rules (English, Hinglish, Devanagari)."""
 
 import pytest
+
 from engine.analysis.filler_detector import clean_segments, detect_fillers, remove_fillers, tidy_text
 from engine.analysis.stammer_detector import detect_stammers
 from engine.analysis.stopwords import STOP_WORDS
 
+
 def found(text):
     return [item["text"] for item in detect_fillers(text)]
 
+
 def cleaned(text):
     return remove_fillers(text, detect_fillers(text))
+
 
 class TestFillers:
     @pytest.mark.parametrize(
@@ -83,6 +87,7 @@ class TestFillers:
         types = {item["text"].lower(): item["type"] for item in detect_fillers("um actually yaani")}
         assert types == {"um": "hesitation", "actually": "discourse", "yaani": "hinglish"}
 
+
 class TestRemovingFillers:
     @pytest.mark.parametrize(
         "text,expected",
@@ -129,6 +134,7 @@ class TestRemovingFillers:
 
     def test_removal_without_offsets_is_a_no_op(self):
         assert remove_fillers("hello", [{"text": "x"}]) == "hello"
+
 
 class TestStammers:
     @pytest.mark.parametrize(
@@ -198,6 +204,7 @@ class TestStammers:
         text = "वो वो आ गया और main main hoon"
         for item in detect_stammers(text):
             assert text[item["start_char"] : item["end_char"]].split() == item["text"].split()
+
 
 class TestStopWords:
     def test_common_words_in_three_scripts(self):

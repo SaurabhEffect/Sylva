@@ -56,7 +56,7 @@ def self_check() -> dict[str, dict]:
             else:  # something it needs is missing
                 report[label] = {"ok": False, "error": f"ModuleNotFoundError: {error}"}
             continue
-        except Exception as error:  # noqa: BLE001 - an import can fail in many ways (OSError for a missing .so, ...)
+        except Exception as error:
             report[label] = {"ok": False, "error": f"{type(error).__name__}: {error}"}
             continue
         entry: dict = {
@@ -66,7 +66,7 @@ def self_check() -> dict[str, dict]:
         if probe is not None:
             try:
                 entry.update(probe(module))
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 entry.update(ok=False, error=f"{type(error).__name__}: {error}")
         report[label] = entry
     return report

@@ -6,6 +6,7 @@ import sys
 import time
 import uuid
 import wave
+
 import numpy as np
 import pytest
 
@@ -14,14 +15,18 @@ from engine.audio.capture import AudioCapture, recover_orphans
 from engine.errors import SylvaError, SylvaErrorCode
 from tests.helpers import SAMPLE_RATE, EncoderUnavailable, encode_audio, make_noise, make_speechlike, write_wav
 
+
 def has_av() -> bool:
     try:
         import av as _av  # noqa: F401
+
         return True
     except ImportError:
         return False
 
+
 needs_av = pytest.mark.skipif(not has_av(), reason="PyAV is not installed")
+
 
 # WAV helpers
 class TestWavio:
@@ -81,11 +86,11 @@ class TestWavio:
     def test_a_crashed_recording_can_be_repaired(self, tmp_path):
         path = tmp_path / "crash.wav"
         writer = wavio.WavWriter(path, patch_every_s=2.0)
-        writer.write(make_speechlike(2.0).tobytes()) 
-        writer.write(make_speechlike(1.0).tobytes()) 
+        writer.write(make_speechlike(2.0).tobytes())
+        writer.write(make_speechlike(1.0).tobytes())
         writer._file.flush()
         crashed = tmp_path / "crashed-copy.wav"
-        shutil.copyfile(path, crashed)  
+        shutil.copyfile(path, crashed)
         writer.close()
         assert wavio.wav_info(crashed)["duration_seconds"] == pytest.approx(2.0)
         assert wavio.repair_wav_header(crashed) == pytest.approx(3.0)
@@ -109,13 +114,14 @@ class TestWavio:
         assert other.read_bytes() == before
         assert wavio.repair_wav_header(tmp_path / "missing.wav") is None
 
+
 class TestVad:
     def test_frame_energies_cover_the_file(self, speech_wav):
         energies, frame_seconds = vad.frame_energies(speech_wav)
         assert frame_seconds == pytest.approx(0.03)
         assert len(energies) * frame_seconds == pytest.approx(57.0, abs=0.05)
-        assert energies[100:200].mean() > 1000 
-        assert energies[:20].mean() < 100  
+        assert energies[100:200].mean() > 1000
+        assert energies[:20].mean() < 100
 
     def test_threshold_is_none_for_silence_and_noise(self, silent_wav, tmp_path):
         assert vad.speech_threshold(vad.frame_energies(silent_wav)[0]) is None
@@ -153,8 +159,8 @@ class TestVad:
     def test_region_rules(self):
         energies = np.zeros(200, dtype=np.float32)
         energies[10:20] = 500
-        energies[25:30] = 500 
-        energies[100:103] = 500 
+        energies[25:30] = 500
+        energies[100:103] = 500
         regions = vad.regions_from_energies(energies, 0.03, 200.0, min_speech_s=0.25, merge_gap_s=0.7, pad_s=0.0)
         assert regions == [(pytest.approx(0.3), pytest.approx(0.9))]
 
@@ -185,6 +191,7 @@ class TestVad:
         assert vad._energy_segments([0] * 16000) == []
         loud = (np.sin(np.arange(16000) / 5) * 3000).astype("<i2")
         assert vad._energy_segments(loud)
+
 
 # Speech windows
 class TestChunking:
@@ -223,6 +230,7 @@ class TestChunking:
         assert windows[0][0] == 0.0 and windows[-1][1] == total
         for start, end in windows:
             assert chunking.MIN_WINDOW_S <= end - start <= 30 + 1e-6
+
 
 class TestPreparingAudio:
     def test_supported_formats(self):
@@ -313,6 +321,7 @@ class TestPreparingAudio:
         result = preprocess.preprocess_wav(source, tmp_path / "legacy.wav")
         assert wavio.is_canonical(tmp_path / "legacy.wav")
         assert result["duration_seconds"] == pytest.approx(1.0)
+
 
 class TestCapture:
     def test_devices(self, fake_sounddevice):
@@ -429,6 +438,7 @@ class TestCapture:
         assert status.get("dropped_blocks", 0) > 0
         assert "too busy" in result["warning"]
 
+
 class TestImport:
     def test_wav_is_copied_unchanged(self, tmp_path):
         source = write_wav(tmp_path / "in" / "talk.wav", make_speechlike(2))
@@ -477,6 +487,7 @@ class TestImport:
         broken.write_bytes(b"RIFFxxxx")
         with pytest.raises(SylvaError):
             AudioCapture(tmp_path / "raw").import_wav(broken)
+
 
 class TestOrphanRecovery:
     def make_crashed(self, folder, name, seconds):

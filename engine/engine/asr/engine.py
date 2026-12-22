@@ -1,6 +1,8 @@
 """Speech recognition with faster-whisper and low-memory settings."""
 
 from __future__ import annotations
+
+import importlib
 import logging
 import threading
 import time
@@ -8,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+
 from engine.errors import (
     Cancelled,
     NotAvailableError,
@@ -179,7 +182,7 @@ class ASREngine:
                 except ValueError as error:  # unsupported compute type on this device: try the next
                     last = error
                     logger.warning("compute_type '%s' not usable: %s", compute_type, error)
-                except Exception as error:  # noqa: BLE001
+                except Exception as error:
                     raise self._translate_load_error(error, name) from error
             raise self._translate_load_error(last or RuntimeError("unknown"), name) from last
 
@@ -285,7 +288,7 @@ class ASREngine:
                 raise
             except SylvaError:
                 raise
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 raise translate_exception(error, default=SylvaErrorCode.ASR_FAILED, context="transcription") from error
             finally:
                 self._last_used = time.monotonic()
@@ -307,13 +310,14 @@ class ASREngine:
         cancelled: Callable[[], bool] | None = None,
     ) -> dict:
         import tempfile
+
         from engine.audio.preprocess import prepare_audio
         from engine.audio.wavio import is_canonical
         from engine.pipeline.windowed import transcribe_wav
 
         path = Path(audio_path)
         try:
-            import faster_whisper
+            importlib.import_module("faster_whisper")
         except ImportError as error:
             raise NotAvailableError(
                 "faster-whisper is not installed, so transcription is unavailable. "

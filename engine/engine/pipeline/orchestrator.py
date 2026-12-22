@@ -1,10 +1,12 @@
 """Build raw, clean, and rephrased transcript tiers."""
 
 from __future__ import annotations
+
 import logging
 import re
 from collections.abc import Callable
 from pathlib import Path
+
 from engine.analysis.filler_detector import (
     clean_segments,
     detect_fillers,

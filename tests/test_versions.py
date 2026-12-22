@@ -5,8 +5,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
 def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
+
 
 def versions() -> dict[str, str]:
     return {
@@ -17,6 +19,7 @@ def versions() -> dict[str, str]:
             r'^__version__\s*=\s*"([^"]+)"', read("engine/engine/__init__.py"), re.M
         )[1],
     }
+
 
 def test_every_file_carries_the_same_version():
     found = versions()

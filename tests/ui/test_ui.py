@@ -7,6 +7,7 @@ Set SYLVA_UI_SHOTS=/some/folder to keep a screenshot of every page the tests vis
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -16,15 +17,16 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from playwright.sync_api import expect, sync_playwright  # noqa: E402
+from playwright.sync_api import expect, sync_playwright
 
-from engine.errors import SylvaError, SylvaErrorCode  # noqa: E402
-from engine.ipc_server import IPCServer  # noqa: E402
-from tests.conftest import FakeWindowASR, Rpc, upload  # noqa: E402
-from tests.helpers import make_speechlike, write_wav  # noqa: E402
-from tests.ui.harness import INIT_SCRIPT, Shell  # noqa: E402
+from engine.errors import SylvaError, SylvaErrorCode
+from engine.ipc_server import IPCServer
+from tests.conftest import FakeWindowASR, Rpc, upload
+from tests.helpers import make_speechlike, write_wav
+from tests.ui.harness import INIT_SCRIPT, Shell
 
 pytestmark = pytest.mark.ui
+logger = logging.getLogger(__name__)
 
 expect.set_options(timeout=int(os.environ.get("SYLVA_UI_TIMEOUT", "12000")))
 SHOTS = os.environ.get("SYLVA_UI_SHOTS")
@@ -36,7 +38,7 @@ def browser():
     with sync_playwright() as playwright:
         try:
             chromium = playwright.chromium.launch()
-        except Exception as error:  # noqa: BLE001 - no browser binary on this machine
+        except Exception as error:
             pytest.skip(f"Chromium is not available: {error}")
         yield chromium
         chromium.close()
@@ -98,7 +100,8 @@ class App:
 
     def seed(self, text: str, *, name: str = "sample.wav", tags=(), process: bool = True, seconds: float = 8) -> str:
         """Put a finished recording in the library the way the real engine would."""
-        wav = write_wav(self.tmp / name, make_speechlike(seconds))
+        safe_name = re.sub(r'[<>:"/\\|?*]', "_", name)
+        wav = write_wav(self.tmp / safe_name, make_speechlike(seconds))
         self.asr.text = text
         result = upload(self.rpc, wav, filename=name, process=process)
         if process:
@@ -126,8 +129,8 @@ def _finish(request, instance):
             folder = Path("ui-failures")
             folder.mkdir(exist_ok=True)
             instance.page.screenshot(path=str(folder / f"{request.node.name}.png"), full_page=True)
-        except Exception:  # noqa: BLE001 - the picture is a courtesy; never hide the real failure
-            pass
+        except Exception:
+            logger.debug("Could not save a screenshot for the failed test", exc_info=True)
     problems = [p for p in instance.problems if not any(re.search(pattern, p) for pattern in instance.allowed)]
     instance.close()
     if not failed:
@@ -681,7 +684,10 @@ def test_settings_save_as_you_go_and_survive_a_reload(app):
     while app.rpc("get_settings")["settings"]["initial_prompt"] != "Sylva, Saurabh, Delhi":
         assert time.monotonic() < deadline, "the vocabulary hint was never saved"
         app.page.wait_for_timeout(50)
-    app.page.get_by_role("switch", name=re.compile("Find filler words")).uncheck()
+    filler_switch = app.page.get_by_role("switch", name=re.compile("Find filler words"))
+    expect(filler_switch).to_be_checked()
+    filler_switch.click()
+    expect(filler_switch).not_to_be_checked()
     expect(app.page.locator(".save-line")).to_have_text("All changes are saved.")
     assert app.rpc("get_settings")["settings"]["filler_detection"] is False
     app.page.reload()
@@ -702,7 +708,7 @@ def test_a_value_the_engine_refuses_is_explained_and_reverted(app):
     assert app.rpc("get_settings")["settings"]["beam_size"] == 5
     # both audio copies off is refused, too
     app.page.get_by_role("switch", name=re.compile("Keep the original audio")).uncheck()
-    app.page.get_by_role("switch", name=re.compile("Keep the converted audio")).uncheck()
+    app.page.get_by_role("switch", name=re.compile("Keep the converted audio")).click()
     expect(app.page.locator(".save-line")).to_contain_text("Not saved")
     expect(app.page.get_by_role("switch", name=re.compile("Keep the converted audio"))).to_be_checked()
     app.allow("")
