@@ -881,9 +881,19 @@ class TestServe:
     ):
         server = IPCServer(data_root, asr=fake_asr)
         rpc = Rpc(server)
-        started = rpc("start_recording")
-        time.sleep(0.2)
-        server.close()
+        try:
+            started = rpc("start_recording")
+            # Recovery requires one second of written audio. Callback timing varies on CI.
+            deadline = time.monotonic() + 5
+            while True:
+                status = rpc("recording_status")
+                assert status["active"] and "error" not in status, status
+                if status["elapsed_seconds"] >= 1.0:
+                    break
+                assert time.monotonic() < deadline, f"Too little audio for recovery: {status}"
+                time.sleep(0.01)
+        finally:
+            server.close()
         assert (data_root / "audio" / "raw" / f"{started['id']}.wav").stat().st_size > 1000
         again = IPCServer(data_root, asr=fake_asr)
         try:
