@@ -1,7 +1,7 @@
 // Recording history, tag filters, and live transcription progress.
 
 import { engine, messageOf } from "../api.js";
-import { button, chip, emptyState, fill, h, loading, notice, progressBar, setProgress } from "../ui.js";
+import { button, chip, emptyState, fill, h, icon, loading, notice, progressBar, setProgress } from "../ui.js";
 import { dayLabel, formatDuration, formatTime, hashFor, languageName, plural } from "../util.js";
 
 const PAGE_SIZE = 50;
@@ -20,11 +20,11 @@ export async function mount(root, ctx) {
   const state = { items: [], total: 0, timer: null, refreshing: false };
   const list = h("div", { class: "recording-list" });
   const more = h("div", { class: "row center" });
-  const count = h("p", { class: "muted" });
+  const count = h("span", { class: "muted", role: "status" });
   const tagBar = h("div", { class: "chip-row", role: "group", "aria-label": "Filter by tag" });
   const statusSelect = h(
     "select",
-    { id: "status-filter", "aria-label": "Filter by status", onChange: () => ctx.navigate(address({ status: statusSelect.value })) },
+    { id: "status-filter", name: "status", "aria-label": "Filter by status", onChange: () => ctx.navigate(address({ status: statusSelect.value })) },
     ...[["", "All recordings"], ["done", "Transcribed"], ["recorded", "Not transcribed"], ["failed", "Failed"]].map(([value, label]) =>
       h("option", { value, selected: value === filters.status }, label),
     ),
@@ -32,9 +32,8 @@ export async function mount(root, ctx) {
 
   fill(
     root,
-    h("header", { class: "page-head" }, h("h1", {}, "History"), h("p", { class: "lede" }, "Everything you recorded or imported, saved on this computer.")),
-    h("div", { class: "toolbar" }, tagBar, statusSelect),
-    count,
+    h("header", { class: "page-head with-action" }, h("div", { class: "row" }, h("h1", {}, "History"), count), statusSelect),
+    tagBar,
     list,
     more,
   );
@@ -125,7 +124,7 @@ export async function mount(root, ctx) {
 
   function draw() {
     const filtered = Boolean(filters.tag || filters.status);
-    count.textContent = state.total ? `${plural(state.total, "recording")}${filtered ? " match" : ""}` : "";
+    count.textContent = state.total ? plural(state.total, "recording") : "";
     if (!state.items.length) {
       fill(
         list,
@@ -166,7 +165,7 @@ export async function mount(root, ctx) {
     const meta = h("div", { class: "row-meta" }, h("span", { class: "duration" }, formatDuration(item.duration_seconds)));
     const status = STATUS_LABELS[item.status] || item.status;
     if (item.status !== "done") meta.append(chip(working && item.job ? `${status} ${Math.round((item.job.progress || 0) * 100)}%` : status, `status-${item.status}`));
-    if (item.status === "done" && item.language) meta.append(chip(languageName(item.language)));
+    if (item.status === "done" && item.language) meta.append(h("span", { class: "muted" }, languageName(item.language)));
     let bar = null;
     if (working) {
       bar = progressBar(item.status === "queued" ? null : item.job?.progress ?? 0, `Progress of ${title}`);
@@ -175,12 +174,13 @@ export async function mount(root, ctx) {
     return h(
       "a",
       { class: `recording-row status-${item.status}`, href: hashFor("recording", item.id) },
+      icon(item.source === "microphone" ? "mic" : "waveform", 20),
       h(
         "div",
         { class: "row-main" },
-        h("div", { class: "row-title" }, h("strong", {}, title), h("span", { class: "muted" }, formatTime(item.created_at))),
+        h("div", { class: "row-title" }, h("strong", {}, title), h("span", { class: "muted" }, formatTime(item.created_at)),
+          item.tags?.length ? h("div", { class: "chip-row" }, item.tags.map((tag) => chip(tag, "tag"))) : null),
         h("p", { class: "row-preview" }, preview),
-        item.tags?.length ? h("div", { class: "chip-row" }, item.tags.map((tag) => chip(tag, "tag"))) : null,
         bar,
       ),
       meta,

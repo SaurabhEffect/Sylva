@@ -215,6 +215,17 @@ def test_nothing_outside_the_app_is_loaded(app):
 
 
 # Recording and import
+def test_record_page_opens_the_three_most_recent_recordings(app):
+    for name in ("memo", "lecture", "walk", "interview"):
+        app.seed("sample", name=f"{name}.wav", process=False, seconds=1)
+    newest = app.rpc("list_recordings", limit=3)["items"]
+    app.open("#/record")
+    rows = app.page.locator(".recent-row")
+    expect(rows.locator("strong")).to_have_text([item["original_name"] for item in newest])
+    rows.first.click()
+    expect(app.page.locator("main h1")).to_have_text(newest[0]["original_name"])
+
+
 def test_record_with_the_microphone_then_read_the_transcript(app):
     app.asr.text = "namaste dosto aaj ka topic"
     app.open("#/record")
@@ -226,12 +237,14 @@ def test_record_with_the_microphone_then_read_the_transcript(app):
     expect(stop).to_be_visible()
     expect(app.page.locator(".recorder-status")).to_contain_text("Recording")
     expect(app.page.locator(".timer")).not_to_have_text("0:00")
+    expect(app.page.locator(".level-trace span").first).to_be_visible()
     poll(
         app.page, "() => document.querySelector('.meter-fill').style.transform !== 'scaleX(1.000)'"
     )  # the bar rises as the cover shrinks
     app.shot("record-recording")
     stop.click()
     expect(app.page.locator(".recorder-status")).to_have_text("Saved.")
+    expect(app.page.locator(".level-trace span")).to_have_count(0)
     expect(app.page.get_by_text("Transcribed", exact=True)).to_be_visible(timeout=30_000)
     app.shot("record-done")
     app.page.get_by_role("link", name="Open transcript").click()
@@ -455,6 +468,7 @@ def test_the_viewer_marks_fillers_and_stammers_on_the_raw_version_only(app):
     app.page.get_by_label("Fillers (1)").check()
     app.page.get_by_role("tab", name="Clean").click()
     expect(app.page.locator(".segment-text").first).not_to_contain_text("um ")
+    expect(app.page.locator(".segment-text").first).to_contain_text("main main")
     expect(app.page.locator("mark.hl")).to_have_count(0)
     expect(app.page.get_by_text("Filler and stammer marks are shown on the Raw version")).to_be_visible()
     app.page.get_by_role("tab", name="Rephrased").click()
@@ -469,7 +483,9 @@ def test_tabs_work_with_the_arrow_keys(app):
     app.page.keyboard.press("ArrowRight")
     expect(app.page.get_by_role("tab", name="Clean")).to_have_attribute("aria-selected", "true")
     expect(app.page.get_by_role("tab", name="Clean")).to_be_focused()
+    expect(app.page).to_have_url(re.compile(r"\?tier=clean$"))
     app.page.keyboard.press("ArrowLeft")
+    app.page.reload()
     expect(app.page.get_by_role("tab", name="Raw")).to_have_attribute("aria-selected", "true")
 
 
@@ -673,6 +689,18 @@ def test_statistics_start_empty_then_show_the_numbers(app):
 
 
 # Settings
+def test_settings_shortcuts_reach_each_section_below_the_sticky_header(app):
+    app.open("#/settings")
+    picker = app.page.get_by_label("Jump to settings section")
+    for name in ["Models", "Low memory", "Speech to text"]:
+        picker.select_option(name)
+        heading = app.page.get_by_role("heading", name=name, exact=True)
+        expect(heading).to_be_focused()
+        expect(heading).to_be_in_viewport()
+        header = app.page.locator(".settings-head").bounding_box()
+        assert heading.bounding_box()["y"] >= header["y"] + header["height"]
+
+
 def test_settings_save_as_you_go_and_survive_a_reload(app):
     app.open("#/settings")
     app.page.get_by_label("Language").select_option("hi")

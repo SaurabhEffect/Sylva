@@ -32,7 +32,10 @@ function buildNav() {
   clear(nav);
   nav.append(
     ...NAV.map((item) =>
-      h("a", { href: `#/${item.page}`, class: "nav-link", dataset: { page: item.page } }, icon(item.icon, 20), h("span", {}, item.label)),
+      h("a", {
+        href: `#/${item.page}`, class: "nav-link", dataset: { page: item.page },
+        "aria-keyshortcuts": item.page === "search" ? "/" : null,
+      }, icon(item.icon, 19), h("span", {}, item.label)),
     ),
   );
 }
@@ -61,8 +64,9 @@ async function route() {
     cleanup = null;
   }
   markCurrent(name);
-  const root = h("div", { class: "page" }, loading());
+  const root = h("div", { class: "page", dataset: { page: name } }, loading());
   fill(main, root);
+  window.scrollTo(0, 0);
 
   try {
     const module = await PAGES[name]();
@@ -174,6 +178,10 @@ for (const name of ["dragover", "drop"]) window.addEventListener(name, (event) =
 
 onEngineProblem(showProblem);
 onEngineHealthy(hideBanner);
+document.querySelector(".skip-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  main.focus();
+});
 window.addEventListener("hashchange", route);
 buildNav();
 route();

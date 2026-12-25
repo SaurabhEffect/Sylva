@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="title description">
+  <title id="title">Sylva</title>
+  <desc id="description">Offline transcription for Hindi, English and Hinglish. A sound wave forms a leaf.</desc>
+  <rect width="1200" height="240" rx="16" fill="#103f34"/>
+  <g font-family="'Segoe UI', system-ui, sans-serif">
+    <text x="58" y="124" font-size="88" letter-spacing="-4" font-weight="600" fill="#f6fcf9">Sylva</text>
+    <text x="62" y="181" font-size="28" fill="#cae9db">Offline transcription for Hindi, English and Hinglish</text>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#79bfa4" stroke-width="6" d="M802 118v4 M816 114v12 M830 108v24 M844 99v42 M858 108v24 M872 91v58 M886 81v78 M900 101v38 M914 114v12"/>
+    <g transform="translate(1020 120) rotate(-40)">
+      <path fill="#c9f1d9" d="M-99 0A133 133 0 0 1 99 0A133 133 0 0 1-99 0Z"/>
+      <path stroke="#c9f1d9" stroke-width="9" d="M-120 0h30"/>
+      <path stroke="#103f34" stroke-width="11" d="M-52-9V9 M-26-24V24 M0-18V18 M26-26V26 M52-10V10"/>
+    </g>
+    <path stroke="#79bfa4" stroke-width="6" d="M1126 115v10 M1140 107v26 M1154 113v14 M1168 118v4"/>
+  </g>
+</svg>

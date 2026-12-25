@@ -1,160 +1,76 @@
-# Sylva
+![Sylva — Offline transcription for Hindi, English and Hinglish](docs/assets/banner.svg)
 
-Private speech-to-text for Hindi, English and Hinglish.
+I built **Sylva** to turn voice notes and lectures into searchable text while keeping the audio on my laptop. Record from a microphone or drop in an audio file. Click any line in the transcript to hear that part again.
 
-Record your voice or import an audio file, and Sylva turns it into searchable text and shows where you use filler
-words or stammer. Everything happens on your own computer: there is no account, no cloud and no analytics. The only
-time Sylva goes online is when you press **Download** for a speech model.
+[Run Sylva](#run-sylva) · [User guide](HOW_TO_USE.md) · [Development](docs/DEVELOPMENT.md) · [Privacy](SECURITY.md)
 
-Version 0.2.0. It is built to run on computers with **4 GB of RAM**.
+[![Sylva on Windows showing a Hinglish transcript with timestamps and highlighted speech patterns](docs/assets/screenshots/transcript-raw.png)](docs/assets/screenshots/transcript-raw.png)
 
-## What it does
+## One recording, three versions
 
-- **Record or import.** Record from the microphone (press `Space`), or import a file: `.wav` always, and `.mp3 .m4a
-  .mp4 .aac .flac .ogg .oga .opus .webm .wma .aiff .aif` through PyAV, which the installer includes.
-- **Three versions of every transcript.** *Raw* is what the speech model heard, with filler words and stammers
-  marked. *Clean* has them taken out. *Rephrased* is tidied into sentences and paragraphs, and rewritten by a small
-  language model only if you choose one.
-- **Hindi, English and Hinglish.** The language is detected at the first clear speech and kept for the rest of a long
-  recording. Filler words are known in English, in romanised Hindi (*matlab*, *yaani*, *haan haan*) and in
-  Devanagari. Whisper has no Hinglish mode, so there is an experimental preset for writing Hindi in English letters.
-- **Search everything you said.** Full-text search over all three versions, with highlighted snippets, filters for
-  version, tag and date, and Hindi words indexed whole.
-- **Listen along.** Click a line in the transcript to play the recording from that moment.
-- **Statistics.** Recordings and minutes per day, most-used words, filler words, languages and how much disk space
-  Sylva uses.
-- **Tags and backups.** Tag recordings. Back up the database, or the database and the audio, and restore later
-  (restoring first makes a safety backup of what you have now).
+| Version | What you see |
+| --- | --- |
+| **Raw** | The speech model’s output. You can highlight fillers, repeated words and pauses. |
+| **Clean** | The same transcript with detected filler words removed. Repeated words stay. |
+| **Rephrased** | By default, local rules collapse repeats, tidy punctuation and group sentences into paragraphs. |
 
-## Install
+Search across all three versions in English, Hindi or Hinglish. Tags and date filters narrow the results. Statistics show which fillers come up most often. These counts depend on what the speech model picked up.
 
-Installers (`.deb`, `.AppImage`, `.msi`/`.exe`, `.dmg`) are built by the release workflow in
-[`.github/workflows/release.yml`](.github/workflows/release.yml) and by `python scripts/build.py app`; see
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The installer is large (about 145 MB to download, about 415 MB installed)
-because it carries its own Python, FFmpeg and the speech-recognition runtime, so nothing else has to be installed.
-It needs `libportaudio2` on Linux for the microphone (the `.deb` asks for it).
+## Screenshots
 
-Installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper will warn the first time.
+| [Record](docs/assets/screenshots/record.png) | [History](docs/assets/screenshots/history.png) |
+| --- | --- |
+| [![Recorder and recent recordings](docs/assets/screenshots/record.png)](docs/assets/screenshots/record.png) | [![Recordings grouped by day with tag filters](docs/assets/screenshots/history.png)](docs/assets/screenshots/history.png) |
+| [Search](docs/assets/screenshots/search.png) | [Clean transcript in dark mode](docs/assets/screenshots/transcript-dark.png) |
+| [![Matching words in transcript excerpts](docs/assets/screenshots/search.png)](docs/assets/screenshots/search.png) | [![Clean text with playback controls in dark mode](docs/assets/screenshots/transcript-dark.png)](docs/assets/screenshots/transcript-dark.png) |
 
-## Run from source
+[Statistics](docs/assets/screenshots/statistics.png) · [Models](docs/assets/screenshots/models.png) · [Low memory](docs/assets/screenshots/low-memory.png)
 
-You need Python 3.11 or newer and a recent stable Rust. Linux also needs the Tauri system packages and PortAudio (see
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+Captured on Windows with a separate library of sample recordings and transcripts.
 
-```bash
-git clone https://github.com/SaurabhEffect/Sylva.git
-cd Sylva
+## Run Sylva
 
-python -m venv .venv                       # Windows: py -m venv .venv
-source .venv/bin/activate                  # Windows: .venv\Scripts\activate
-pip install -e "engine[asr,audio]"
+The [Installers workflow](https://github.com/SaurabhEffect/Sylva/actions/workflows/release.yml) builds Windows, macOS and Linux packages. Download the artifact for your system from a completed run. The project does not sign installers.
 
-cargo install tauri-cli --version "^2" --locked     # once
-cd src-tauri && cargo tauri dev
+### From source
+
+Install Python 3.11+, stable Rust and the [build tools for your operating system](docs/DEVELOPMENT.md#prerequisites). From the repository root, create a virtual environment.
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-The app finds the Python in `<repo>/.venv` by itself (set `SYLVA_PYTHON` to use another one).
+**macOS or Linux**
 
-The engine also runs without the window, which is handy for scripts and tests:
-
-```bash
-python -m engine --self-check      # which optional parts work on this computer
-python -m engine                   # speaks the JSON protocol in docs/PROTOCOL.md on stdin/stdout
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-## First run
+Then run the following commands on any platform.
 
-1. Open **Settings → Models** and press **Download** next to a speech model. Nothing is ever downloaded without that
-   click. If you record first, Sylva saves the recording and asks you to download a model.
-2. Press **Record** (or `Space`), speak, and press it again. Sylva transcribes in the background; the History page
-   shows progress.
-3. Open the recording to read the three versions, play the audio and add tags.
-
-| Model | Download | RAM it needs (estimate) | Good for |
-|---|---|---|---|
-| `tiny` | 75 MB | about 0.4 GB | very old computers; low accuracy, weak at Hindi |
-| `base` | 145 MB | about 0.6 GB | clear English on a 2–3 GB computer |
-| `small` | 485 MB | about 1.1 GB | the best trade-off, and the smallest size that handles Hindi reasonably |
-| `medium` | 1.5 GB | about 2.4 GB | more accurate, for 8 GB computers |
-| `large-v3` | 3.1 GB | about 4 GB | most accurate, for computers with plenty of RAM and a fast CPU |
-
-On a computer with about 6 GB of RAM or less, Sylva starts in **memory-saver mode** and picks a model that fits
-(`tiny` up to 2.6 GB of RAM, `base` up to 3.4 GB, otherwise `small`). You can change both in Settings.
-
-## Keyboard
-
-| Key | Where | Does |
-|---|---|---|
-| `Space` | Record page | start or stop recording (when nothing else has focus) |
-| `/` | anywhere | go to search and focus the search box |
-| `←` `→` | transcript tabs | switch between Raw, Clean and Rephrased |
-| `Esc` | dialogs | close |
-
-## Low memory
-
-Sylva is designed so that a long recording does not need more memory than a short one: audio is read from disk in
-small pieces, silence is skipped, speech is transcribed in windows of 4 minutes (10 minutes outside memory-saver
-mode), and the models are loaded only when a job needs them and freed after two minutes of idleness. The engine
-itself uses about 50 MB while idle. How this works, what the numbers mean and how to measure them on your computer is
-in [docs/LOW_RAM.md](docs/LOW_RAM.md).
-
-## Your data
-
-Everything lives in one folder: `%APPDATA%\Sylva` on Windows, `~/.sylva` elsewhere (or the folder named by
-`SYLVA_DATA_ROOT`).
-
-```
-audio/raw/         the original recordings and imports
-audio/processed/   16 kHz mono copies used for transcribing and playback
-db/app.db          transcripts, tags and settings (SQLite)
-backups/           backups made from Settings
-models/            speech and language models you downloaded
-logs/engine.log    the engine's log (rotates at 1 MB)
+```sh
+python -m pip install -e "engine[asr,audio]"
+cargo install tauri-cli --version "^2" --locked
+cd src-tauri
+cargo tauri dev
 ```
 
-To move to another computer, copy that folder. To remove Sylva completely, uninstall it and delete that folder.
-Privacy and security details are in [SECURITY.md](SECURITY.md).
+### First recording
 
-## Build and test
+1. In **Settings → Models**, download the selected Whisper model once. You can also wait for Sylva to ask on the first transcription.
+2. Open **Record**. Press <kbd>Space</kbd> to start and stop, or choose an existing file.
+3. Select **Open transcript**. Press <kbd>/</kbd> to search your library.
 
-```bash
-python run_tests.py              # everything (browser tests need: pip install -e "engine[ui]" && python -m playwright install chromium)
-python run_tests.py --quick      # skip the slow tests and the browser tests
-python scripts/build.py check    # start the engine and ask it a few questions
-python scripts/build.py app      # build the installer for this operating system
-```
+On a 4 GB laptop, try **Settings → Low memory → Apply** and keep rule-based rephrasing. See [how Sylva limits memory use](docs/ARCHITECTURE.md#memory-use).
 
-The tests need no speech model and no internet: they run the real engine with a stand-in speech model, and the
-front end in a real headless Chromium against the real engine. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+## Where your data lives
 
-## Layout
+Transcription and search run locally. Model downloads need an internet connection. The default data folder is `%APPDATA%\Sylva` on Windows or `~/.sylva` on macOS and Linux. **Settings → About and health** shows the exact path. Sylva stores files without encryption and keeps them after uninstall. See [Security and privacy](SECURITY.md).
 
-```
-engine/       Python engine: recording, audio, speech recognition, analysis, storage, search, protocol server
-src-tauri/    Rust desktop shell (Tauri 2): window, engine process, installer settings
-src-ui/       the window's pages: plain JavaScript and CSS, no build step, no dependencies
-tests/        engine, front-end and build-script tests; tests/ui drives the pages in Chromium
-scripts/      build.py (engine bundle, installer, checks) and make_icons.py
-docs/         PROTOCOL.md, ARCHITECTURE.md, LOW_RAM.md, DEPLOYMENT.md, DEVELOPMENT.md
-```
+[Architecture](docs/ARCHITECTURE.md) · [Engine protocol](docs/PROTOCOL.md) · [Tests and packaging](docs/DEVELOPMENT.md)
 
-## Troubleshooting
-
-| What you see | What to do |
-|---|---|
-| "The engine is not running" banner | Press **Restart engine**. If it keeps failing, the banner shows the engine's last messages; they are also in `logs/engine.log`. |
-| "Download a speech model" card | Settings → Models → Download. This is the only step that needs the internet. |
-| Record button says there is no microphone | Check the system's microphone permission for Sylva. On Linux install `libportaudio2`. You can still import files. |
-| A long file takes a long time | Normal on a slow CPU: the speech model runs on the CPU. Pick a smaller model, or leave memory-saver mode on. |
-| Out of memory while transcribing | Choose a smaller model in Settings, turn on memory-saver mode and close other programs. Sylva also switches to a smaller installed model by itself when free memory is low. |
-| Hindi comes out in English letters (or the other way round) | Set the language to Hindi in Settings and edit the vocabulary hint; the hint decides the script. |
-| Importing a `.m4a` or `.mp3` fails with "PyAV" | Running from source without the `asr` extra: `pip install -e "engine[asr]"`. |
-
-## More documentation
-
-- [docs/LOW_RAM.md](docs/LOW_RAM.md) – how Sylva fits in 4 GB, what is estimated and what is measured
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – the three layers and what happens to a recording
-- [docs/PROTOCOL.md](docs/PROTOCOL.md) – the engine's command protocol
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) – building and publishing installers
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) – setting up, tests, code style, continuous integration
-- [SECURITY.md](SECURITY.md) – privacy promises, threat model, reporting a problem
+Built by [@SaurabhEffect](https://github.com/SaurabhEffect).

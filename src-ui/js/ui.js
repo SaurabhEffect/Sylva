@@ -41,9 +41,10 @@ export function fill(node, ...children) {
 const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
 const ICONS = {
   mic: ["M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5.5 11a6.5 6.5 0 0 0 13 0", "M12 17.5V21", "M9 21h6"],
-  history: [circle(12, 12, 9), "M12 7v5l3.5 2"],
+  waveform: ["M3 10v4M7.5 6v12M12 3v18M16.5 8v8M21 10v4"],
+  history: ["M3 11a9 9 0 1 1 2.3 7", "M3 5.5V11h5.5", "M12 7v5l3.5 2"],
   search: [circle(11, 11, 7), "M16.2 16.2L21 21"],
-  chart: ["M5 20v-7", "M12 20V5", "M19 20v-10"],
+  chart: ["M4 20V10M10 20V4M16 20v-7M22 20V8"],
   settings: [
     "M4 6h9",
     "M17 6h3",
@@ -58,7 +59,7 @@ const ICONS = {
   play: ["M7.5 4.8v14.4L19 12z"],
   pause: ["M8 5v14", "M16 5v14"],
   stop: ["M7 7h10v10H7z"],
-  upload: ["M12 15V4", "M7.5 8.5L12 4l4.5 4.5", "M5 19.5h14"],
+  upload: ["M12 15V3", "M7.5 7.5L12 3l4.5 4.5", "M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"],
   download: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M5 19.5h14"],
   trash: ["M4 7h16", "M10 11v6", "M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
   tag: ["M3 12.5V4h8.5l9 9-8.5 8.5z", "M7.5 8v.01"],
@@ -69,6 +70,7 @@ const ICONS = {
   info: [circle(12, 12, 9), "M12 11v5", "M12 8v.01"],
   copy: ["M9 9h11v11H9z", "M5 15V4h10"],
   back: ["M19 12H5", "M11 6l-6 6 6 6"],
+  forward: ["M5 12h14", "M13 6l6 6-6 6"],
   more: [circle(5, 12, 1), circle(12, 12, 1), circle(19, 12, 1)],
 };
 
@@ -85,7 +87,7 @@ export function icon(name, size = 18) {
   const filled = FILLED.has(name);
   svg.setAttribute("fill", filled ? "currentColor" : "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", filled ? "1.5" : "2");
+  svg.setAttribute("stroke-width", filled ? "1.5" : "1.75");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   for (const d of ICONS[name] ?? []) {
@@ -203,23 +205,6 @@ export function confirmDialog({ title, message, confirmLabel = "Confirm", cancel
 
 let fieldCounter = 0;
 
-export function field(label, control, help) {
-  fieldCounter += 1;
-  const id = control.id || `field-${fieldCounter}`;
-  control.id = id;
-  const helpId = help ? `${id}-help` : null;
-  if (helpId) control.setAttribute("aria-describedby", helpId);
-  const wrapper = h(
-    "div",
-    { class: "field" },
-    h("label", { for: id }, label),
-    control,
-    help ? h("p", { class: "help", id: helpId }, help) : null,
-  );
-  wrapper.control = control;
-  return wrapper;
-}
-
 export function toggle(label, checked, onChange, help) {
   fieldCounter += 1;
   const id = `toggle-${fieldCounter}`;
@@ -229,17 +214,16 @@ export function toggle(label, checked, onChange, help) {
     id,
     checked: Boolean(checked),
     role: "switch",
+    "aria-labelledby": `${id}-label`,
     "aria-describedby": helpId,
     onChange: (event) => onChange(event.target.checked, event.target),
   });
-  const wrapper = h(
-    "div",
+  return h(
+    "label",
     { class: "toggle" },
     input,
-    h("div", { class: "toggle-text" }, h("label", { class: "toggle-label", for: id }, label), help ? h("span", { class: "help", id: helpId }, help) : null),
+    h("span", { class: "toggle-text" }, h("span", { class: "toggle-label", id: `${id}-label` }, label), help ? h("span", { class: "help", id: helpId }, help) : null),
   );
-  wrapper.control = input;
-  return wrapper;
 }
 
 export function focusHeading(root) {

@@ -11,8 +11,8 @@ export async function mount(root, ctx) {
     h(
       "header",
       { class: "page-head with-action" },
-      h("div", {}, h("h1", {}, "Statistics"), h("p", { class: "lede" }, "A picture of your recordings and speech habits. Calculated on this computer.")),
-      button("Refresh", { icon: "refresh", onClick: load }),
+      h("h1", {}, "Statistics"),
+      button("Refresh", { variant: "quiet", icon: "refresh", onClick: load }),
     ),
     body,
   );
@@ -43,12 +43,13 @@ export async function mount(root, ctx) {
       h(
         "div",
         { class: "stat-grid" },
-        stat("Recordings", String(stats.total_recordings), `${stats.completed || 0} transcribed${stats.failed ? `, ${stats.failed} failed` : ""}`),
-        stat("Total time", formatSpan(stats.total_duration_seconds), "of speech recorded"),
-        stat("Average length", formatSpan(stats.average_duration_seconds), "per recording"),
-        stat("Filler words", String(stats.total_fillers || 0), (stats.filler_frequency || [])[0] ? `most often “${stats.filler_frequency[0].text}”` : "none found"),
-        stat("Repeats and pauses", String(stats.total_stammers || 0), "in total"),
+        stat("Recordings", stats.total_recordings),
+        stat("Total time", formatSpan(stats.total_duration_seconds)),
+        stat("Average length", formatSpan(stats.average_duration_seconds)),
+        stat("Filler words", stats.total_fillers || 0),
+        stat("Repeats and pauses", stats.total_stammers || 0),
       ),
+      h("p", { class: "help completion" }, `${stats.completed || 0} of ${stats.total_recordings} recordings transcribed${stats.failed ? ` · ${stats.failed} failed` : ""}`),
       activityCard(stats.daily_activity || []),
       h(
         "div",
@@ -65,8 +66,8 @@ export async function mount(root, ctx) {
   return undefined;
 }
 
-function stat(label, value, note) {
-  return h("div", { class: "stat" }, h("p", { class: "stat-label" }, label), h("p", { class: "stat-value" }, value), h("p", { class: "muted" }, note));
+function stat(label, value) {
+  return h("div", { class: "stat" }, h("p", { class: "stat-label" }, label), h("p", { class: "stat-value" }, value.toLocaleString()));
 }
 
 function continuous(days) {
@@ -84,24 +85,27 @@ function continuous(days) {
 
 function activityCard(rawDays) {
   const days = continuous(rawDays);
-  const card = h("section", { class: "card", "aria-labelledby": "activity-heading" });
+  const card = h("section", { class: "card activity", "aria-labelledby": "activity-heading" });
   let mode = "count";
 
   function draw() {
     const value = (day) => (mode === "count" ? Number(day.count || 0) : Number(day.duration || 0) / 60);
     const peak = Math.max(0, ...days.map(value)) || 1; // the tallest day fills the chart, whatever the unit
     const unit = (n) => (mode === "count" ? plural(Math.round(n), "recording") : `${n.toFixed(1)} min`);
-    const bars = days.map((day) => {
+    const interval = Math.max(1, Math.ceil(days.length / 6));
+    const bars = days.map((day, index) => {
       const bar = h("div", { class: "bar", title: `${formatDate(`${day.date}T12:00:00`)}: ${unit(value(day))}` });
       bar.style.height = `${Math.max(value(day) > 0 ? 4 : 0, (value(day) / peak) * 100)}%`;
-      return h("div", { class: "bar-slot" }, bar);
+      const stamp = formatDate(`${day.date}T12:00:00`, { month: "short", day: "numeric" });
+      return h("div", { class: "bar-slot", title: bar.title }, bar,
+        index % interval === 0 ? h("span", { class: "bar-day" }, stamp) : null);
     });
     fill(
       card,
       h(
         "div",
         { class: "card-head" },
-        h("h2", { id: "activity-heading" }, "Activity"),
+        h("h2", { id: "activity-heading" }, "Activity", days.length ? h("span", { class: "help" }, `Peak of ${unit(peak)}`) : null),
         h(
           "div",
           { class: "segmented", role: "group", "aria-label": "What to show" },
@@ -115,6 +119,7 @@ function activityCard(rawDays) {
                 onClick: () => {
                   mode = option;
                   draw();
+                  card.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
                 },
               },
               option === "count" ? "Recordings" : "Minutes",
@@ -122,8 +127,7 @@ function activityCard(rawDays) {
           ),
         ),
       ),
-      days.length ? h("div", { class: "bars", role: "img", "aria-label": `Activity over the last ${days.length} days` }, bars) : h("p", { class: "muted" }, "No activity yet."),
-      days.length ? h("p", { class: "help" }, `${formatDate(`${days[0].date}T12:00:00`)} to ${formatDate(`${days[days.length - 1].date}T12:00:00`)}. Hover a bar for the exact number.`) : null,
+      days.length ? h("div", { class: "bars", role: "img", "aria-label": `Activity over ${days.length} days` }, bars) : h("p", { class: "muted" }, "No activity in the last 30 days."),
       days.length
         ? h(
             "details",
@@ -187,7 +191,7 @@ function storageCard(storage) {
     "section",
     { class: "card" },
     h("h2", {}, "Disk space"),
-    h("p", {}, `Sylva uses ${formatBytes(storage.total_bytes)}${storage.free_bytes ? `; ${formatBytes(storage.free_bytes)} is free on this disk` : ""}.`),
+    h("p", { class: "muted" }, `${formatBytes(storage.total_bytes)} used${storage.free_bytes ? ` · ${formatBytes(storage.free_bytes)} free on disk` : ""}`),
     h(
       "ul",
       { class: "bar-list" },

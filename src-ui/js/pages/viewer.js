@@ -4,11 +4,11 @@ import { audioUrl, engine, messageOf } from "../api.js";
 import { jobPanel, watchJob } from "../jobs.js";
 import { missingModelFrom, modelCard } from "../models.js";
 import { button, confirmDialog, emptyState, fill, h, icon, notice, toast } from "../ui.js";
-import { copyText, formatDateTime, formatDuration, formatSpan, hashFor, languageName, plural } from "../util.js";
+import { copyText, formatDateTime, formatDuration, formatSpan, hashFor, languageName } from "../util.js";
 
 const TIERS = [
   { id: "raw", label: "Raw", about: "Exactly what the speech model heard, including “um”, repeats and false starts." },
-  { id: "clean", label: "Clean", about: "Fillers and stammers removed; the words are still yours." },
+  { id: "clean", label: "Clean", about: "Filler words taken out. Everything else is exactly as the speech model heard it." },
   { id: "rephrased", label: "Rephrased", about: "Tidied into readable sentences and paragraphs." },
 ];
 
@@ -54,34 +54,42 @@ export async function mount(root, ctx) {
   view.tier = available.some((tier) => tier.id === ctx.query.tier) ? ctx.query.tier : (available.find((tier) => tier.id === "clean") || available[0])?.id || null;
 
   const recording = () => view.recording;
-  const audio = h("audio", { controls: true, preload: "metadata", class: "audio" });
+  const audio = h("audio", { controls: true, preload: "metadata", class: "audio", "aria-label": "Recording playback" });
   const audioNote = h("p", { class: "help", role: "status" });
   const speed = h(
     "select",
-    { "aria-label": "Playback speed", onChange: () => (audio.playbackRate = Number(speed.value)) },
+    { name: "speed", "aria-label": "Playback speed", onChange: () => (audio.playbackRate = Number(speed.value)) },
     ...[0.75, 1, 1.25, 1.5, 2].map((rate) => h("option", { value: String(rate), selected: rate === 1 }, `${rate}×`)),
   );
   const jobArea = h("div", { class: "stack" });
   const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Transcript version" });
   const tools = h("div", { class: "transcript-tools" });
   const aboutLine = h("p", { class: "help" });
-  const body = h("div", { class: "transcript", role: "tabpanel", tabindex: "0" });
-  const tagArea = h("section", { class: "card", "aria-labelledby": "tags-heading" });
+  const body = h("div", { class: "transcript", id: "transcript", role: "tabpanel", tabindex: "0" });
+  const tagArea = h("section", { class: "tags", "aria-labelledby": "tags-heading" });
   const header = h("header", { class: "page-head" });
+  const copy = button("Copy text", {
+    icon: "copy",
+    variant: "quiet",
+    hidden: !available.length,
+    onClick: async () => toast((await copyText(view.transcripts[view.tier]?.text || "")) ? "Copied." : "Could not copy. Select the text and copy it instead.", "info"),
+  });
 
   fill(
     root,
     h("a", { class: "back", href: "#/history" }, icon("back", 16), "History"),
     header,
-    h("section", { class: "card player", "aria-label": "Audio" }, h("div", { class: "row" }, audio, speed), audioNote),
+    h("section", { class: "player", "aria-label": "Audio" }, h("div", { class: "row" }, audio, speed), audioNote),
     jobArea,
-    h("section", { class: "card", "aria-label": "Transcript" }, tabs, aboutLine, tools, body),
+    h("section", { "aria-label": "Transcript" },
+      h("div", { class: "tab-bar", hidden: !available.length }, tabs, copy),
+      aboutLine, tools, body),
     tagArea,
     h(
       "section",
-      { class: "card", "aria-label": "Actions" },
-      h("h2", {}, "This recording"),
-      h("div", { class: "row" }, button("Transcribe again", { icon: "refresh", onClick: () => transcribe(true) }), button("Delete recording", { variant: "danger", icon: "trash", onClick: remove })),
+      { class: "row recording-actions", "aria-label": "Actions" },
+      button("Transcribe again", { icon: "refresh", onClick: () => transcribe(true) }),
+      button("Delete recording", { variant: "danger", icon: "trash", onClick: remove }),
     ),
   );
 
@@ -172,6 +180,7 @@ export async function mount(root, ctx) {
           type: "button",
           role: "tab",
           id: `tab-${tier.id}`,
+          "aria-controls": body.id,
           "aria-selected": String(tier.id === view.tier),
           tabindex: tier.id === view.tier ? "0" : "-1",
           onClick: () => selectTier(tier.id),
@@ -193,7 +202,13 @@ export async function mount(root, ctx) {
   function selectTier(tierId) {
     view.tier = tierId;
     view.current = -1;
-    drawTabs();
+    history.replaceState(null, "", hashFor("recording", id, { tier: tierId }));
+    for (const tab of tabs.children) {
+      const active = tab.id === `tab-${tierId}`;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
     drawTools();
     drawBody();
     drawHeader();
@@ -202,25 +217,22 @@ export async function mount(root, ctx) {
   function drawTools() {
     const tier = TIERS.find((t) => t.id === view.tier);
     const transcript = view.transcripts[view.tier];
-    aboutLine.textContent = tier ? [tier.about, transcript?.model_used ? `Model: ${transcript.model_used}.` : ""].filter(Boolean).join(" ") : "";
+    aboutLine.textContent = tier?.about || "";
+    aboutLine.title = transcript?.model_used || "";
     const parts = [];
     if (transcript) {
       const marks = view.tier === "raw" ? summaryOf(transcript) : null;
       if (marks && (marks.fillers || marks.stammers)) {
         parts.push(
-          h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.fillers, onChange: (e) => ((view.fillers = e.target.checked), drawBody()) }), `Fillers (${marks.fillers})`),
-          h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.stammers, onChange: (e) => ((view.stammers = e.target.checked), drawBody()) }), `Repeats and pauses (${marks.stammers})`),
+          h("label", { class: "check" }, h("input", { type: "checkbox", name: "fillers", checked: view.fillers, onChange: (e) => ((view.fillers = e.target.checked), drawBody()) }), `Fillers (${marks.fillers})`),
+          h("label", { class: "check" }, h("input", { type: "checkbox", name: "repeats", checked: view.stammers, onChange: (e) => ((view.stammers = e.target.checked), drawBody()) }), `Repeats and pauses (${marks.stammers})`),
         );
       } else if (view.tier !== "raw" && view.transcripts.raw) {
         parts.push(h("span", { class: "muted" }, "Filler and stammer marks are shown on the Raw version."));
       }
-      parts.push(
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.follow, onChange: (e) => (view.follow = e.target.checked) }), "Follow the audio"),
-        button("Copy text", {
-          icon: "copy",
-          onClick: async () => toast((await copyText(transcript.text || "")) ? "Copied." : "Could not copy. Select the text and copy it instead.", "info"),
-        }),
-      );
+      if (!audio.hidden && transcript.segments?.length) {
+        parts.push(h("label", { class: "check" }, h("input", { type: "checkbox", name: "follow", checked: view.follow, onChange: (e) => (view.follow = e.target.checked) }), "Follow the audio"));
+      }
     }
     fill(tools, parts);
   }
@@ -247,13 +259,19 @@ export async function mount(root, ctx) {
     const marksBySegment = view.tier === "raw" ? groupMarks(transcript) : new Map();
     const rows = segments.map((segment, index) => {
       const marks = marksBySegment.get(index) || { spans: [], pauses: [] };
-      const text = h("p", { class: "segment-text", onClick: () => selectedNothing() && seek(segment.start_ms) }, ...annotate(segment.text, marks));
-      const stamp = h("button", { class: "stamp", type: "button", "aria-label": `Play from ${formatDuration(segment.start_ms / 1000)}`, onClick: () => seek(segment.start_ms) }, formatDuration(segment.start_ms / 1000));
-      return h("div", { class: "segment", dataset: { index: String(index) } }, stamp, text);
+      const time = formatDuration(segment.start_ms / 1000);
+      const stamp = h("span", { class: "stamp" }, time);
+      const text = h("span", { class: "segment-text" }, ...annotate(segment.text, marks));
+      if (audio.hidden) return h("p", { class: "segment" }, stamp, text);
+      return h("button", {
+        class: "segment", type: "button", "aria-label": `Play from ${time}. ${text.textContent}`,
+        onClick: (event) => (event.detail === 0 || selectedNothing()) && seek(segment.start_ms),
+      }, stamp, text);
     });
     view.rows = rows;
     view.starts = segments.map((segment) => segment.start_ms);
     fill(body, rows);
+    if (audio.currentTime > 0) onTime();
   }
 
   function selectedNothing() {
@@ -285,7 +303,7 @@ export async function mount(root, ctx) {
   }
 
   function annotate(text, marks) {
-    const characters = Array.from(text || ""); 
+    const characters = Array.from(text || "");
     const kinds = new Array(characters.length).fill(null);
     const labels = new Array(characters.length).fill("");
     for (const span of marks.spans) {
@@ -306,7 +324,7 @@ export async function mount(root, ctx) {
       start = end;
     }
     for (const pause of marks.pauses) {
-      nodes.push(" ", h("span", { class: "hl hl-pause", title: "A long pause in the speech" }, `⏸ ${pause.seconds.toFixed(1)} s`));
+      nodes.push(" ", h("span", { class: "hl hl-pause", title: "A long pause in the speech" }, icon("pause", 12), `${pause.seconds.toFixed(1)} s`));
     }
     return nodes;
   }
@@ -379,7 +397,7 @@ export async function mount(root, ctx) {
 
   function drawTags() {
     const tags = recording().tags || [];
-    const input = h("input", { type: "text", id: "new-tag", maxlength: "40", placeholder: "Add a tag", list: "tag-suggestions", autocomplete: "off", "aria-label": "New tag" });
+    const input = h("input", { type: "text", id: "new-tag", name: "new-tag", maxlength: "40", placeholder: "Add a tag…", list: "tag-suggestions", autocomplete: "off", "aria-label": "New tag" });
     const add = async () => {
       const name = input.value.trim();
       if (!name) return;
@@ -425,10 +443,9 @@ export async function mount(root, ctx) {
     fill(
       tagArea,
       h("h2", { id: "tags-heading" }, "Tags"),
-      h("div", { class: "chip-row" }, list.length ? list : h("span", { class: "muted" }, "No tags yet.")),
+      h("div", { class: "chip-row" }, list),
       h("div", { class: "row tag-form" }, input, button("Add", { icon: "tag", onClick: add })),
       h("datalist", { id: "tag-suggestions" }, view.tagNames.filter((name) => !tags.includes(name)).map((name) => h("option", { value: name }))),
-      h("p", { class: "help" }, `${plural(tags.length, "tag")}. Tags let you filter the History list.`),
     );
   }
 

@@ -37,14 +37,16 @@ export async function mount(root, ctx) {
     status: loaded.status,
   };
   const watchers = new Set();
-  const controls = new Map(); 
-  const errors = new Map(); 
-  const saveLine = h("p", { class: "save-line", role: "status" }, "Changes are saved as you make them.");
-  const sections = h("div", { class: "sections" });
+  const controls = new Map();
+  const errors = new Map();
+  const saveLine = h("p", { class: "save-line", role: "status" }, "Changes save automatically");
+  const sections = h("div", { class: "settings-sections" });
+  const jump = h("select", { name: "section", "aria-label": "Jump to settings section" },
+    h("option", { value: "" }, "Jump to…"));
 
   fill(
     root,
-    h("header", { class: "page-head with-action" }, h("div", {}, h("h1", {}, "Settings"), h("p", { class: "lede" }, "Everything here stays on this computer.")), saveLine),
+    h("header", { class: "page-head with-action settings-head" }, h("h1", {}, "Settings"), saveLine, jump),
     sections,
   );
 
@@ -102,6 +104,8 @@ export async function mount(root, ctx) {
   function wrap(key, label, control, help) {
     const id = idFor(key);
     control.id = id;
+    control.name = key;
+    control.autocomplete = "off";
     const problem = h("p", { class: "field-error", role: "alert", hidden: true });
     errors.set(key, problem);
     const helpNode = help ? h("p", { class: "help", id: `${id}-help` }, help) : null;
@@ -159,16 +163,21 @@ export async function mount(root, ctx) {
 
   function switchField(key, label, help) {
     const control = toggle(label, Boolean(state.settings[key]), (checked) => save({ [key]: checked }), help);
+    control.control.name = key;
     controls.set(key, (value) => {
       control.control.checked = Boolean(value);
     });
-    const problem = h("p", { class: "field-error", role: "alert", hidden: true });
+    const problem = h("span", { class: "field-error", role: "alert", hidden: true });
     errors.set(key, problem);
     control.append(problem);
     return control;
   }
 
-  const card = (title, ...children) => h("section", { class: "card", "aria-label": title }, h("h2", {}, title), ...children);
+  const card = (title, ...children) => {
+    const heading = h("h2", { tabindex: "-1" }, title);
+    jump.append(h("option", { value: title }, title));
+    return h("section", { class: "settings-section", "aria-label": title }, heading, ...children);
+  };
   const modelHint = h("div", { class: "stack tight" });
 
   function modelOptions() {
@@ -185,7 +194,7 @@ export async function mount(root, ctx) {
     "language",
     "Language",
     (state.choices.languages || [{ code: "", label: "Auto-detect" }]).map((language) => ({ value: language.code, label: language.label })),
-    "Auto-detect works for most speech. Choose a language when a recording is all in one language: it is faster and more accurate.",
+    "Use auto-detect for mixed speech, or choose the language you expect.",
   );
 
   function drawModelHint() {
@@ -193,9 +202,9 @@ export async function mount(root, ctx) {
     const model = state.models.find((item) => item.kind === "asr" && item.name === wanted);
     const parts = [];
     if (model) {
-      parts.push(h("p", { class: "help" }, `${model.description} Download size about ${formatMegabytes(model.size_mb)}; uses roughly ${formatMegabytes(model.ram_mb)} of memory while transcribing (an estimate).`));
+      parts.push(h("p", { class: "help" }, `${model.description} Estimated memory use is ${formatMegabytes(model.ram_mb)}.`));
       if (!model.installed) {
-        parts.push(notice("info", "This model is not on this computer yet", "Sylva asks before downloading it, the first time you transcribe, or you can download it in Models below."));
+        parts.push(h("p", { class: "help" }, "Download it in Models or when you first transcribe."));
       }
     }
     fill(modelHint, parts);
@@ -209,12 +218,13 @@ export async function mount(root, ctx) {
     textField("initial_prompt", "Vocabulary hint", {
       multiline: true,
       maxlength: 500,
-      help: "Names, places and special words, written the way you want them spelled. The speech model uses it as a hint. It also decides whether Hindi comes out in Devanagari or in English letters.",
+      help: "Add names, places and terms the way you want them spelled.",
+      placeholder: "For example, Sylva, Bengaluru, WebView2…",
     }),
     h(
       "div",
       { class: "preset" },
-      h("div", {}, h("strong", {}, "Hinglish in English letters"), h("span", { class: "tag-experimental" }, "experimental"), h("p", { class: "help" }, "Whisper has no Hinglish mode. This asks for Hindi and shows the model an example written in English letters, so it tends to write the same way. Results vary; try it on one recording first.")),
+      h("div", {}, h("strong", {}, "Hinglish in English letters"), h("span", { class: "tag-experimental" }, "Experimental"), h("p", { class: "help" }, "Sets the language to Hindi and replaces your vocabulary hint with a Hinglish example. Results vary.")),
       button("Use this preset", {
         onClick: async () => {
           if (await save({ language: "hi", initial_prompt: HINGLISH_PROMPT })) toast("Hinglish preset applied. Set Language back to Auto-detect and clear the hint to undo it.", "ok");
@@ -260,12 +270,12 @@ export async function mount(root, ctx) {
 
   const memoryCard = card(
     "Low memory",
-    h("p", { class: "muted" }, "Made for computers with about 4 GB of memory. Long recordings are read and transcribed a few minutes at a time, so the length of a recording does not change how much memory it needs."),
+    h("p", { class: "muted" }, "Sylva processes long recordings a few minutes at a time to limit memory use."),
     memoryView,
     h(
       "div",
       { class: "preset" },
-      h("div", {}, h("strong", {}, "Settings for a 4 GB computer"), h("p", { class: "help" }, "Turns on memory-saver mode, uses int8 numbers and beam size 1, frees the model after each job, and picks a model that fits your memory.")),
+      h("div", {}, h("strong", {}, "Settings for a 4 GB computer"), h("p", { class: "help" }, "Use a smaller model on CPU with int8, beam size 1 and memory saver. Free the model after each job.")),
       button("Apply", {
         onClick: async () => {
           if (await save(lowMemoryChanges())) toast("Low-memory settings applied. You can change any of them below.", "ok");
@@ -373,7 +383,8 @@ export async function mount(root, ctx) {
         h("strong", {}, model.label),
         model.installed ? chip("Downloaded", "ok") : chip("Not downloaded"),
         selected ? chip("Selected", "accent") : null,
-        h("p", { class: "help" }, `${model.description} About ${formatMegabytes(model.size_mb)} on disk, ${formatMegabytes(model.ram_mb)} of memory (estimate).`),
+        h("p", { class: "help" }, model.description),
+        h("p", { class: "help" }, `${formatMegabytes(model.size_mb)} on disk · ${formatMegabytes(model.ram_mb)} RAM`),
       ),
       actions,
       slot,
@@ -409,9 +420,9 @@ export async function mount(root, ctx) {
     }
   }
 
-  const modelsCard = card("Models", h("p", { class: "muted" }, "Models are downloaded only when you press Download. After that Sylva works offline."), modelList);
+  const modelsCard = card("Models", h("p", { class: "muted" }, "Download a model once to use it offline. Memory figures are estimates."), modelList);
   const backupList = h("div", { class: "stack tight" });
-  const labelInput = h("input", { type: "text", maxlength: "40", placeholder: "Optional name, for example before-trip", autocomplete: "off" });
+  const labelInput = h("input", { type: "text", name: "backup-label", maxlength: "40", placeholder: "For example, before-trip…", autocomplete: "off" });
 
   function drawBackups() {
     if (!state.backups.length) {
@@ -552,6 +563,13 @@ export async function mount(root, ctx) {
   );
 
   fill(sections, speechCard, memoryCard, cleanupCard, audioCard, modelsCard, backupCard, aboutCard);
+  jump.addEventListener("change", () => {
+    const section = sections.children[jump.selectedIndex - 1];
+    if (!section) return;
+    section.querySelector("h2").focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+    jump.selectedIndex = 0;
+  });
   drawMemory();
   drawModels();
   drawBackups();

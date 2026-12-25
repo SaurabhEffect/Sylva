@@ -3,15 +3,16 @@
 import { engine, messageOf, normalizeError } from "../api.js";
 import { jobPanel, watchJob } from "../jobs.js";
 import { missingModelFrom, modelCard } from "../models.js";
-import { button, confirmDialog, field, fill, h, icon, notice, progressBar, setProgress, toast } from "../ui.js";
-import { formatBytes, formatDuration, formatSpan, hashFor } from "../util.js";
+import { button, confirmDialog, fill, h, icon, loading, notice, progressBar, setProgress, toast } from "../ui.js";
+import { formatBytes, formatDate, formatDuration, formatSpan, formatTime, hashFor } from "../util.js";
 
-const CHUNK_BYTES = 1024 * 1024; 
+const CHUNK_BYTES = 1024 * 1024;
 const POLL_MS = 250;
+const LEVEL_SAMPLES = 120;
 
 export async function mount(root, ctx) {
   const view = {
-    state: "idle", 
+    state: "idle",
     recordingId: null,
     level: 0,
     poll: null,
@@ -23,43 +24,44 @@ export async function mount(root, ctx) {
   };
 
   const notices = h("div", { class: "notices" });
-  const recordButton = h("button", { class: "record-button", type: "button", onClick: toggle });
+  const recordButton = h("button", { class: "record-button", type: "button", disabled: true, "aria-keyshortcuts": "Space", onClick: toggle });
   const timer = h("p", { class: "timer" }, "0:00");
   const status = h("p", { class: "recorder-status", role: "status" });
   const meterFill = h("div", { class: "meter-fill" });
   const meter = h("div", { class: "meter", "aria-hidden": "true" }, meterFill);
-  const deviceSelect = h("select", {}, h("option", { value: "" }, "System default"));
-  const deviceField = field("Microphone", deviceSelect);
+  const trace = h("div", { class: "level-trace", "aria-hidden": "true" });
+  trace.style.setProperty("--samples", LEVEL_SAMPLES);
+  const deviceSelect = h("select", { name: "microphone", "aria-label": "Microphone" });
+  const deviceField = h("div", { class: "device-field" }, icon("mic", 17), deviceSelect, meter);
   const discardButton = button("Discard", { variant: "quiet", icon: "trash", onClick: discard, hidden: true });
-  const dropZone = h("div", { class: "dropzone" });
+  const dropZone = h("section", { class: "dropzone", "aria-label": "Import audio" });
   const latest = h("div", { class: "stack" });
-
-  fill(
-    root,
-    h("header", { class: "page-head" }, h("h1", {}, "Record"), h("p", { class: "lede" }, "Speak, or import audio files. Sylva turns speech into text on this computer; nothing is uploaded.")),
-    notices,
-    h(
-      "section",
-      { class: "card recorder", "aria-label": "Recorder" },
-      h("div", { class: "recorder-main" }, recordButton, h("div", { class: "recorder-info" }, timer, status, meter)),
-      h("div", { class: "row recorder-options" }, deviceField, discardButton),
-      h("p", { class: "help" }, "Shortcut: press Space to start or stop recording."),
-    ),
-    h("section", { class: "card", "aria-label": "Import audio" }, h("h2", {}, "Import audio"), dropZone),
-    latest,
+  const recent = h("section", { class: "recent", "aria-label": "Recent recordings" });
+  const firstRun = h("p", { class: "help first-run", hidden: true },
+    "Sylva will ask before downloading your first speech model. After that, you can transcribe offline.");
+  const recorder = h(
+    "section",
+    { class: "recorder", "aria-label": "Recorder" },
+    status,
+    timer,
+    trace,
+    h("div", { class: "record-actions" }, recordButton, discardButton),
   );
 
-  const [info, devices, current] = await Promise.all([
+  fill(root, loading("Opening recorder…"));
+  const [info, devices, current, settings] = await Promise.all([
     engine("get_info").catch(() => null),
     engine("list_input_devices").catch(() => []),
     engine("recording_status").catch(() => ({ active: false })),
+    engine("get_settings").catch(() => null),
   ]);
   if (!ctx.alive()) return undefined;
   view.info = info;
   view.devices = Array.isArray(devices) ? devices : [];
   buildNotices();
-  buildDeviceList();
+  buildDeviceList(settings?.settings?.input_device, current?.device);
   buildDropZone();
+  loadRecent();
 
   if (current?.active) {
     view.state = "recording";
@@ -68,38 +70,80 @@ export async function mount(root, ctx) {
     startPolling();
   }
   render();
+  fill(
+    root,
+    h("header", { class: "page-head with-action" }, h("h1", {}, "Record"), deviceField),
+    notices,
+    recorder,
+    dropZone,
+    latest,
+    firstRun,
+    recent,
+  );
 
   function canRecord() {
     return Boolean(view.info?.capabilities?.recording) && view.devices.length > 0;
   }
 
+  async function loadRecent() {
+    const page = await engine("list_recordings", { limit: 3 }).catch(() => null);
+    if (!ctx.alive() || !page?.items?.length) return;
+    fill(
+      recent,
+      h("div", { class: "card-head" }, h("h2", {}, "Recent recordings"),
+        h("a", { href: "#/history" }, "View all", icon("forward", 15))),
+      page.items.map((item) =>
+        h("a", { class: "recent-row", href: hashFor("recording", item.id) },
+          icon(item.source === "microphone" ? "mic" : "waveform"),
+          h("strong", {}, item.original_name || (item.source === "microphone" ? "Recording" : "Imported audio")),
+          h("span", { class: "recent-date" }, formatDate(item.created_at, { day: "numeric", month: "short" }), " · ", formatTime(item.created_at)),
+          h("span", { class: "duration" }, formatDuration(item.duration_seconds))),
+      ),
+    );
+  }
+
   function render() {
     const { state } = view;
     const busy = state === "starting" || state === "saving";
-    recordButton.disabled = busy || (state === "idle" && !canRecord());
-    recordButton.classList.toggle("recording", state === "recording");
-    recordButton.setAttribute("aria-label", state === "recording" ? "Stop recording" : "Start recording");
-    recordButton.replaceChildren(icon(state === "recording" ? "stop" : "mic", 34));
-    deviceSelect.disabled = state !== "idle";
-    discardButton.hidden = state !== "recording";
+    const active = state === "recording";
+    const label = state === "saving" ? "Saving…" : state === "starting" ? "Starting…" : active ? "Stop recording" : "Start recording";
+    recorder.dataset.state = state;
+    recordButton.disabled = busy || (state === "idle" && (!canRecord() || Boolean(view.importAbort)));
+    recordButton.setAttribute("aria-label", label);
+    recordButton.replaceChildren(
+      active ? icon("stop", 19) : h("span", { class: "record-dot", "aria-hidden": "true" }),
+      label, h("kbd", { "aria-hidden": "true" }, "Space"),
+    );
+    deviceSelect.disabled = state !== "idle" || !canRecord();
+    discardButton.hidden = !active;
+    meter.hidden = !active;
+    firstRun.hidden = !view.info?.first_run || !view.info?.capabilities?.transcription || state !== "idle" || latest.hasChildNodes();
     if (state === "idle") {
       timer.textContent = "0:00";
-      setLevel(0);
-      if (!status.dataset.keep) status.textContent = canRecord() ? "Ready when you are." : "Recording is not available. You can still import audio.";
+      view.level = 0;
+      trace.replaceChildren();
+      meterFill.style.transform = "scaleX(1)";
+      if (!status.dataset.keep) status.textContent = canRecord() ? "Ready to record" : "Microphone unavailable";
     }
     if (state === "starting") status.textContent = "Starting the microphone…";
     if (state === "saving") status.textContent = "Saving your recording…";
   }
 
   function setStatus(text, kind = "") {
+    if (status.textContent === text && status.className === `recorder-status ${kind}`) return;
     status.textContent = text;
     status.dataset.keep = text ? "1" : "";
     status.className = `recorder-status ${kind}`;
   }
 
   function setLevel(level) {
-    view.level = Math.max(Math.min(1, Math.sqrt(Math.max(0, level)) * 1.15), view.level * 0.82);
-    meterFill.style.transform = `scaleX(${(1 - view.level).toFixed(3)})`; // the cover over the unused part of the bar
+    const peak = Math.min(1, Math.sqrt(Math.max(0, level)) * 1.15);
+    view.level = Math.max(peak, view.level * 0.82);
+    meterFill.style.transform = `scaleX(${(1 - view.level).toFixed(3)})`;
+    // Keep only the last 30 seconds of peak levels. No raw audio enters the window.
+    const bar = trace.childElementCount < LEVEL_SAMPLES ? h("span") : trace.firstElementChild;
+    bar.style.height = `${peak * 100}%`;
+    trace.append(bar);
   }
 
   function buildNotices() {
@@ -111,7 +155,7 @@ export async function mount(root, ctx) {
         notice(
           "warn",
           "Transcription is not installed",
-          `${capabilities.transcription_error || "faster-whisper is missing."} You can still record and import; recordings are kept and can be transcribed later.`,
+          `${capabilities.transcription_error || "faster-whisper is missing."} You can still record and import audio for later.`,
         ),
       );
     }
@@ -120,23 +164,22 @@ export async function mount(root, ctx) {
     } else if (view.info && view.devices.length === 0) {
       items.push(notice("info", "No microphone found", "Connect or enable a microphone, then reopen this page. Importing audio files works without one."));
     }
-    if (view.info?.first_run) {
-      items.push(
-        notice("info", "Welcome to Sylva", "Everything runs on this computer. The first transcription asks before it downloads the speech model, which is the only time Sylva needs the internet."),
-      );
-    }
     fill(notices, ...items);
   }
 
-  function buildDeviceList() {
-    const options = [h("option", { value: "" }, "System default")];
+  function buildDeviceList(preference, current) {
+    const options = [h("option", { value: "" }, preference || "System default")];
+    let selected = "";
     for (const device of view.devices) {
       options.push(h("option", { value: String(device.index) }, `${device.name}${device.default ? " (default)" : ""}`));
+      if (!selected && device.name === current) selected = String(device.index);
     }
     deviceSelect.replaceChildren(...options);
+    deviceSelect.value = selected;
   }
 
   async function toggle() {
+    if (recordButton.disabled) return;
     if (view.state === "idle") await start();
     else if (view.state === "recording") await stop();
   }
@@ -151,8 +194,13 @@ export async function mount(root, ctx) {
       view.recordingId = result.id;
       view.state = "recording";
       view.level = 0;
+      if (recent.hidden) {
+        recent.hidden = false;
+        loadRecent();
+      }
       fill(latest);
-      setStatus("Recording… speak normally.");
+      setStatus("Recording");
+      if (!ctx.alive()) return;
       startPolling();
     } catch (error) {
       view.state = "idle";
@@ -195,6 +243,7 @@ export async function mount(root, ctx) {
       setStatus("Recording discarded.");
     } catch (error) {
       toast(messageOf(error), "error");
+      if (ctx.alive()) startPolling();
     }
     render();
   }
@@ -238,7 +287,7 @@ export async function mount(root, ctx) {
     } else if (current.dropped_blocks) {
       setStatus("The computer is very busy, so some audio was skipped. Close other programs if you can.", "warn");
     } else {
-      setStatus("Recording… speak normally.");
+      setStatus("Recording");
     }
   }
 
@@ -256,6 +305,8 @@ export async function mount(root, ctx) {
 
   function showResult(result, heading, { append = false } = {}) {
     if (!append) stopWatchers();
+    recent.hidden = true;
+    firstRun.hidden = true;
     const { recording, job, process_error: processError } = result;
     const parts = [h("h2", {}, heading)];
     const summary = h(
@@ -334,36 +385,40 @@ export async function mount(root, ctx) {
 
   function buildDropZone() {
     const decode = Boolean(view.info?.capabilities?.audio_decode);
-    const accept = decode ? "audio/*,video/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,.webm,.mp4,.mkv,.mov,.wma,.amr" : ".wav,audio/wav,audio/x-wav";
+    const accept = decode ? ".wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.wma,.aiff,.aif" : ".wav,audio/wav,audio/x-wav";
     const input = h("input", {
       type: "file",
       accept,
       multiple: true,
       class: "offscreen",
       id: "audio-file",
+      name: "audio",
+      tabindex: "-1",
+      "aria-label": "Audio files",
       onChange: (event) => {
         importFiles([...event.target.files]);
         event.target.value = "";
       },
     });
-    const choose = button("Choose audio files", { icon: "upload", onClick: () => input.click() });
+    const choose = button("Choose audio files", { onClick: () => input.click() });
     const progress = progressBar(0, "Import progress");
     progress.hidden = true;
-    const text = h("p", { class: "dropzone-text" }, "Drop audio files here, or");
+    const text = h("div", {}, h("strong", {}, "Drop audio files here"),
+      h("p", { class: "help" }, decode ? "WAV, MP3, M4A, FLAC, MP4 and more" : "WAV only. Install PyAV for MP3, M4A and other formats."));
     const stateLine = h("p", { class: "muted", role: "status" });
     const abort = button("Cancel import", { variant: "quiet", hidden: true });
     fill(
       dropZone,
+      icon("upload", 22),
       text,
-      h("div", { class: "row center" }, choose, abort),
-      h("p", { class: "help" }, decode ? "WAV, MP3, M4A, FLAC, OGG, Opus, WebM, MP4 and more." : "WAV files. For MP3, M4A and other formats install the optional “av” package."),
+      h("div", { class: "row end" }, choose, abort),
       progress,
       stateLine,
       input,
     );
 
     const setBusy = (busy) => {
-      choose.disabled = busy;
+      choose.hidden = busy;
       abort.hidden = !busy;
       progress.hidden = !busy;
       dropZone.classList.toggle("busy", busy);
@@ -387,7 +442,7 @@ export async function mount(root, ctx) {
   async function importFiles(files) {
     const ui = view.importUi;
     if (!files.length || view.importAbort) return;
-    if (view.state === "recording") {
+    if (view.state !== "idle") {
       toast("Stop the recording before importing a file.", "info");
       return;
     }
@@ -397,6 +452,7 @@ export async function mount(root, ctx) {
       controller.aborted = true;
     };
     ui.setBusy(true);
+    render();
     try {
       for (const [index, file] of files.entries()) {
         if (controller.aborted) break;
@@ -414,6 +470,7 @@ export async function mount(root, ctx) {
     } finally {
       view.importAbort = null;
       ui.setBusy(false);
+      render();
     }
   }
 

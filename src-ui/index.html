@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171b1b" media="(prefers-color-scheme: dark)" />
     <title>Sylva</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
@@ -14,15 +16,22 @@
     <div class="app">
       <header class="sidebar">
         <a class="brand" href="#/record" aria-label="Sylva, home">
-          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
             <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path class="brand-leaf" d="M8 24C8 14 14 8 24 8c0 10-6 16-16 16z" />
-            <path d="M8 24l7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <g transform="translate(1 1) rotate(-40 16 16)">
+              <path class="brand-leaf" d="M2.5 16a18.2 18.2 0 0 1 27 0 18.2 18.2 0 0 1-27 0M0 15.3h4v1.4H0Z" />
+              <path d="M8.5 14.6v2.8M12.25 12.4v7.2M16 13v6M19.75 12v8M23.5 14.6v2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </g>
           </svg>
-          <span class="brand-name">Sylva</span>
+          <span class="brand-name" translate="no">Sylva</span>
         </a>
         <nav id="nav" aria-label="Main"></nav>
-        <p class="private-note"><span class="dot" aria-hidden="true"></span>Everything stays on this computer</p>
+        <p class="private-note">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+          </svg>
+          Saved locally
+        </p>
       </header>
       <div class="workspace">
         <div id="banner-slot"></div>

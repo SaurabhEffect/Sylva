@@ -1,7 +1,7 @@
 // Search transcripts as the query changes.
 
 import { engine, messageOf } from "../api.js";
-import { button, emptyState, fill, h, loading, notice } from "../ui.js";
+import { button, emptyState, fill, h, icon, loading, notice } from "../ui.js";
 import { debounce, formatDate, formatDuration, hashFor, languageName, plural, snippetPieces } from "../util.js";
 
 const PAGE_SIZE = 30;
@@ -15,6 +15,8 @@ export async function mount(root, ctx) {
   let hasMore = false;
   const input = h("input", {
     id: "search-input",
+    name: "query",
+    maxlength: "500",
     type: "search",
     class: "search-input",
     placeholder: "Search your transcripts…",
@@ -25,26 +27,25 @@ export async function mount(root, ctx) {
   });
   const tierSelect = h(
     "select",
-    { "aria-label": "Transcript version" },
+    { name: "tier", "aria-label": "Transcript version" },
     h("option", { value: "" }, "Any version"),
     ...TIER_ORDER.map((tier) => h("option", { value: tier, selected: remembered.tier === tier }, TIER_LABELS[tier])),
   );
-  const tagSelect = h("select", { "aria-label": "Tag" }, h("option", { value: "" }, "Any tag"));
-  const fromInput = h("input", { type: "date", "aria-label": "From date", value: remembered.from });
-  const toInput = h("input", { type: "date", "aria-label": "To date", value: remembered.to });
+  const tagSelect = h("select", { name: "tag", "aria-label": "Tag" }, h("option", { value: "" }, "Any tag"));
+  const fromInput = h("input", { type: "date", name: "from", "aria-label": "From date", value: remembered.from });
+  const toInput = h("input", { type: "date", name: "to", "aria-label": "To date", value: remembered.to });
   const summary = h("p", { class: "muted search-summary", role: "status" });
   const results = h("div", { class: "results" });
   const more = h("div", { class: "row center" });
 
   fill(
     root,
-    h("header", { class: "page-head" }, h("h1", {}, "Search"), h("p", { class: "lede" }, "Find a moment in any recording. Works for Hindi, English and mixed speech.")),
+    h("header", { class: "page-head" }, h("h1", {}, "Search")),
     h(
       "div",
-      { class: "card search-card" },
-      input,
+      { role: "search" },
+      h("div", { class: "search-box" }, icon("search", 19), input),
       h("div", { class: "filters" }, tierSelect, tagSelect, h("label", { class: "inline" }, "From", fromInput), h("label", { class: "inline" }, "To", toInput)),
-      h("p", { class: "help search-help" }, "Words must all appear. The last word can be a beginning (“meet” finds “meeting”). Use “quotes” to find an exact phrase. Press / anywhere to come here."),
     ),
     summary,
     results,
@@ -78,7 +79,7 @@ export async function mount(root, ctx) {
       items = [];
       summary.textContent = "";
       fill(more);
-      fill(results, emptyState("Search your recordings", "Type a word or a phrase. Nothing leaves this computer."));
+      fill(results, emptyState("Search your recordings", "Try a word like “meet” to find “meeting”, or put a phrase in quotes for an exact match."));
       return;
     }
     const mine = ++token;
@@ -114,7 +115,7 @@ export async function mount(root, ctx) {
       fill(more);
       return;
     }
-    summary.textContent = `${plural(found.length, "recording")} found${hasMore ? " so far" : ""}.`;
+    summary.textContent = `${plural(found.length, "recording")} found${hasMore ? " so far" : ""}`;
     fill(
       results,
       found.map((hits) => {
